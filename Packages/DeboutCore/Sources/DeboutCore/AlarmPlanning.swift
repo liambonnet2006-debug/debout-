@@ -84,6 +84,26 @@ public struct AlarmSpec: Hashable, Sendable {
 
     /// Spécification d'un réveil dans le fuseau de l'appareil. Un réveil lié à une
     /// compétition suit l'heure de la compétition (fuseau de la compétition).
+    public static func make(for alarm: WakeAlarm, device: TimeZone, now: Date, fixedCount: Int = 6) -> AlarmSpec? {
+        make(for: alarm, competition: alarm.competitionClock, device: device, now: now, fixedCount: fixedCount)
+    }
+
+    /// Identifiants système : l'identifiant du réveil pour une règle récurrente,
+    /// un identifiant dérivé par date pour des dates fixes (une alarme système par date).
+    public var systemIDs: [UUID] {
+        switch timing {
+        case .recurring: [alarmID]
+        case .fixed(let dates): dates.indices.map { Self.derivedID(alarmID, index: $0) }
+        }
+    }
+
+    public static func derivedID(_ id: UUID, index: Int) -> UUID {
+        var u = id.uuid
+        u.15 ^= UInt8(truncatingIfNeeded: index + 1)
+        u.14 ^= 0xA5
+        return UUID(uuid: u)
+    }
+
     public static func make(for alarm: WakeAlarm, competition: CompetitionClock?, device: TimeZone,
                             now: Date, fixedCount: Int = 6) -> AlarmSpec? {
         guard alarm.isEnabled else { return nil }

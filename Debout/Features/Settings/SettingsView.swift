@@ -7,6 +7,9 @@ struct SettingsView: View {
     @State private var showAppPicker = false
     @State private var username = ""
     @State private var usernameMessage: String?
+    @State private var confirmDelete = false
+    @State private var deleting = false
+    @State private var deleteError: String?
 
     var body: some View {
         @Bindable var store = model.store
@@ -67,8 +70,21 @@ struct SettingsView: View {
                     }
                     if let usernameMessage { Text(usernameMessage).font(.footnote).foregroundStyle(.secondary) }
                     Button("Se déconnecter", role: .destructive) { Task { await model.backend.signOut() } }
+                    Button(deleting ? "Suppression…" : "Supprimer mon compte", role: .destructive) { confirmDelete = true }
+                        .disabled(deleting)
+                    if let deleteError { Text(deleteError).font(.footnote).foregroundStyle(Theme.danger) }
                 } else {
                     NavigationLink("Se connecter") { AuthView() }
+                }
+            }
+
+            Section("Application") {
+                LabeledContent("Version", value: "\(AppConfig.appVersion) (\(AppConfig.buildNumber))")
+                if case .recommended(let latest) = model.updatePolicy, let url = model.updateURL {
+                    Link("Installer la version \(latest)", destination: url)
+                }
+                if let url = AppConfig.privacyPolicyURL {
+                    Link("Politique de confidentialité", destination: url)
                 }
             }
 
@@ -82,6 +98,20 @@ struct SettingsView: View {
         .familyActivityPicker(isPresented: $showAppPicker, selection: Binding(
             get: { model.appLock.selection },
             set: { model.appLock.selection = $0; model.appLock.sync(model.store.alarms, maxMinutes: model.store.settings.appLockMaxMinutes) }))
+        .confirmationDialog("Supprimer définitivement ton compte ?", isPresented: $confirmDelete, titleVisibility: .visible) {
+            Button("Supprimer mon compte et mes données", role: .destructive) {
+                Task {
+                    deleting = true
+                    defer { deleting = false }
+                    do {
+                        try await model.deleteAccount()
+                        model.toast = "Compte supprimé. Tes réveils solo restent sur ce téléphone."
+                    } catch { deleteError = error.localizedDescription }
+                }
+            }
+        } message: {
+            Text("Ton profil, tes amis, tes défis, tes résultats et ton XP seront effacés du serveur. Les défis que tu as créés seront annulés. Cette action est irréversible.")
+        }
         .onChange(of: store.settings.appLockMaxMinutes) { _, _ in
             model.appLock.sync(model.store.alarms, maxMinutes: model.store.settings.appLockMaxMinutes)
         }

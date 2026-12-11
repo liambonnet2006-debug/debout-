@@ -41,7 +41,10 @@ struct MissionRunnerView: View {
         }
         .background(Theme.background)
         .interactiveDismissDisabled()
-        .onAppear(perform: substituteIfReferenceMissing)
+        .onAppear {
+            substituteIfReferenceMissing()
+            model.missionDidStart(session)
+        }
         .onChange(of: progress) { old, new in
             if new.current > old.current { pulse += 1 }
             model.reportProgress(new, in: session)
@@ -112,6 +115,8 @@ struct MissionRunnerView: View {
             PhotoMatchMissionView(progress: $progress, reference: model.references.resolve(for: progress.mission),
                                   threshold: model.store.settings.photoMatchThreshold)
         case .qrCode: QRMissionView(progress: $progress, reference: model.references.resolve(for: progress.mission))
+        case .barcode: QRMissionView(progress: $progress, reference: model.references.resolve(for: progress.mission), isBarcode: true)
+        case .memory: MemoryMissionView(progress: $progress)
         }
     }
 

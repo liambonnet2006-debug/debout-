@@ -214,6 +214,34 @@ final class AlarmPlanningTests: XCTestCase {
         XCTAssertNil(AlarmSpec.make(for: alarm, competition: nil, device: paris, now: Date()))
     }
 
+    func testAlarmUsesCompetitionTimeZone() {
+        let alarm = WakeAlarm(hour: 7, minute: 0, weekdays: [], competitionID: UUID(), timeZoneID: "Europe/Paris")
+        var utc = Calendar(identifier: .gregorian); utc.timeZone = TimeZone(identifier: "UTC")!
+        // Même avec un calendrier d'appareil en UTC, 07:00 Paris (hiver) = 06:00 UTC.
+        XCTAssertEqual(AlarmSchedule.nextFireDate(for: alarm, after: date("2026-01-10T00:00:00Z"), calendar: utc), date("2026-01-10T06:00:00Z"))
+        XCTAssertEqual(AlarmSchedule.lastFireDate(for: alarm, onOrBefore: date("2026-01-10T06:30:00Z"), lookback: 3600, calendar: utc),
+                       date("2026-01-10T06:00:00Z"))
+        let spec = AlarmSpec.make(for: alarm, device: TimeZone(identifier: "UTC")!, now: date("2026-01-10T00:00:00Z"))
+        XCTAssertEqual(spec?.timing, .recurring(hour: 6, minute: 0, weekdays: []))
+    }
+
+    func testDerivedSystemIDs() {
+        let id = UUID()
+        let spec = AlarmSpec(alarmID: id, timing: .fixed([Date(), Date().addingTimeInterval(86_400)]), title: "x", sound: .pulse)
+        XCTAssertEqual(spec.systemIDs.count, 2)
+        XCTAssertEqual(Set(spec.systemIDs).count, 2)
+        XCTAssertFalse(spec.systemIDs.contains(id))
+        XCTAssertEqual(AlarmSpec.derivedID(id, index: 0), AlarmSpec.derivedID(id, index: 0))
+    }
+
+    func testOldAlarmJSONStillDecodes() throws {
+        let old = try JSONEncoder().encode(WakeAlarm())
+        var dict = try JSONSerialization.jsonObject(with: old) as! [String: Any]
+        dict.removeValue(forKey: "timeZoneID")
+        let a = try JSONDecoder().decode(WakeAlarm.self, from: JSONSerialization.data(withJSONObject: dict))
+        XCTAssertNil(a.timeZoneID)
+    }
+
     func testSyncPlan() {
         let a = AlarmSpec(alarmID: UUID(), timing: .recurring(hour: 7, minute: 0, weekdays: []), title: "A", sound: .aurore)
         var b = AlarmSpec(alarmID: UUID(), timing: .recurring(hour: 8, minute: 0, weekdays: []), title: "B", sound: .pulse)

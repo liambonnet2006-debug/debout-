@@ -328,11 +328,14 @@ public struct WakeAlarm: Codable, Identifiable, Hashable, Sendable {
     /// Verrouiller les apps choisies jusqu'à la fin de la mission.
     public var locksApps: Bool
     public var createdAt: Date
+    /// Fuseau de la compétition liée (ex. « Europe/Paris ») : l'heure du réveil
+    /// est exprimée dans ce fuseau, comme sur le serveur. Nil = heure locale de l'iPhone.
+    public var timeZoneID: String?
 
     public init(id: UUID = UUID(), hour: Int = 7, minute: Int = 0, weekdays: Set<Weekday> = Weekday.weekdays,
                 label: String = "Réveil", sound: AlarmSound = .aurore, isEnabled: Bool = true,
                 mission: MissionConfig = .default, competitionID: UUID? = nil, locksApps: Bool = false,
-                createdAt: Date = Date()) {
+                createdAt: Date = Date(), timeZoneID: String? = nil) {
         self.id = id
         self.hour = min(max(hour, 0), 23)
         self.minute = min(max(minute, 0), 59)
@@ -344,6 +347,23 @@ public struct WakeAlarm: Codable, Identifiable, Hashable, Sendable {
         self.competitionID = competitionID
         self.locksApps = locksApps
         self.createdAt = createdAt
+        self.timeZoneID = timeZoneID
+    }
+
+    /// Fuseau de référence de l'heure du réveil.
+    public var timeZone: TimeZone? { timeZoneID.flatMap(TimeZone.init(identifier:)) }
+
+    /// Calendrier dans lequel `hour`/`minute` sont exprimés.
+    public func calendar(default base: Calendar = .current) -> Calendar {
+        var c = base
+        if let tz = timeZone { c.timeZone = tz }
+        return c
+    }
+
+    /// Horloge de compétition (nil pour un réveil solo).
+    public var competitionClock: CompetitionClock? {
+        guard competitionID != nil, let tz = timeZone else { return nil }
+        return CompetitionClock(hour: hour, minute: minute, weekdays: weekdays, timeZone: tz)
     }
 
     public var timeString: String { String(format: "%02d:%02d", hour, minute) }

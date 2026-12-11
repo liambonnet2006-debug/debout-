@@ -15,6 +15,11 @@ final class BackendService {
     private(set) var competitions: [Competition] = []
     private(set) var invites: [CompetitionInvite] = []
     private(set) var leaderboard: [LeaderboardRow] = []
+    private(set) var remoteConfig: RemoteAppConfig?
+    private(set) var isLoading = false
+    /// Vrai après un chargement réussi des compétitions (évite de supprimer des réveils
+    /// à cause d'une simple erreur réseau).
+    private(set) var competitionsLoaded = false
 
     @ObservationIgnored let client: SupabaseClient?
     @ObservationIgnored private var authTask: Task<Void, Never>?
@@ -23,7 +28,7 @@ final class BackendService {
     var isSignedIn: Bool { userID != nil }
 
     init() {
-        if let url = AppConfig.supabaseURL, let key = AppConfig.supabaseAnonKey {
+        if let url = AppConfig.supabaseURL, let key = AppConfig.supabaseAnonKey, !AppConfig.isSecretKey(key) {
             client = SupabaseClient(supabaseURL: url, supabaseKey: key)
         } else {
             client = nil
@@ -55,12 +60,16 @@ final class BackendService {
     private func call<T>(_ work: () async throws -> T) async throws -> T {
         do { return try await work() } catch let error as PostgrestError {
             throw BackendError.server(error.message)
+        } catch let error as URLError where [.notConnectedToInternet, .networkConnectionLost, .timedOut,
+                                             .cannotFindHost, .cannotConnectToHost, .dataNotAllowed].contains(error.code) {
+            throw BackendError.offline
         }
     }
 
     private func clear() {
         profile = nil; friends = []; incomingRequests = []; outgoingRequests = []
         competitions = []; invites = []; leaderboard = []
+        competitionsLoaded = false
     }
 
     // MARK: - Authentification
@@ -92,6 +101,8 @@ final class BackendService {
     // MARK: - Profil
 
     func refreshAll() async {
+        isLoading = true
+        defer { isLoading = false }
         async let a: Void = refreshProfile()
         async let b: Void = refreshFriends()
         async let c: Void = refreshCompetitions()
@@ -168,12 +179,14 @@ final class BackendService {
                 .eq("is_active", value: true)
                 .order("created_at", ascending: false)
                 .execute().value
-            competitions = all.filter { c in c.members?.contains { $0.userID == uid && $0.status == .accepted } ?? false }
-            invites = try await client.from("competition_members")
+            competitions = all.filter { !$0.isCancelled }.filter { c in c.members?.contains { $0.userID == uid && $0.status == .accepted } ?? false }
+            let pending: [CompetitionInvite] = try await client.from("competition_members")
                 .select("competition_id, status, assigned_mission, competitions(*)")
                 .eq("user_id", value: uid)
                 .eq("status", value: "invited")
                 .execute().value
+            invites = pending.filter { !$0.competition.isCancelled }
+            competitionsLoaded = true
         } catch {
             print("refreshCompetitions: \(error)")
         }
@@ -217,6 +230,74 @@ final class BackendService {
         await refreshCompetitions()
     }
 
+    /// Annulation par le créateur : manches ouvertes annulées, liens révoqués.
+    func cancel(_ competition: Competition) async throws {
+        try await call { try await api().rpc("cancel_competition", params: ["p_competition": competition.id]).execute() }
+        await refreshCompetitions()
+    }
+
+    // MARK: - Invitations par lien
+
+    struct CreateInvitationParams: Encodable { let p_competition: UUID; let p_expires_hours: Int; let p_max_uses: Int }
+
+    func createInvitation(for competitionID: UUID, expiresHours: Int = 72, maxUses: Int = 10) async throws -> Invitation {
+        try await call {
+            try await api().rpc("create_invitation", params: CreateInvitationParams(
+                p_competition: competitionID, p_expires_hours: expiresHours, p_max_uses: maxUses)).execute().value
+        }
+    }
+
+    func invitations(for competitionID: UUID) async throws -> [Invitation] {
+        try await call {
+            try await api().from("invitations").select()
+                .eq("competition_id", value: competitionID)
+                .order("created_at", ascending: false)
+                .execute().value
+        }
+    }
+
+    func revokeInvitation(_ code: String) async throws {
+        try await call { try await api().rpc("revoke_invitation", params: ["p_code": code]).execute() }
+    }
+
+    /// Aperçu public (fonctionne aussi sans être connecté : clé anon).
+    func invitePreview(code: String) async throws -> InvitePreview {
+        try await call { try await api().rpc("get_invite_preview", params: ["p_code": code]).execute().value }
+    }
+
+    /// Rejoint la compétition d'un lien ; retourne l'identifiant de la compétition.
+    func redeemInvitation(code: String) async throws -> UUID {
+        let id: UUID = try await call { try await api().rpc("redeem_invitation", params: ["p_code": code]).execute().value }
+        async let a: Void = refreshCompetitions()
+        async let b: Void = refreshFriends()
+        _ = await (a, b)
+        return id
+    }
+
+    // MARK: - Configuration distante & compte
+
+    func refreshRemoteConfig() async {
+        guard let client else { return }
+        if let cfg: RemoteAppConfig = try? await client.from("app_config").select().single().execute().value {
+            remoteConfig = cfg
+        }
+    }
+
+    /// Suppression définitive du compte et de toutes ses données serveur (App Store 5.1.1(v)).
+    func deleteAccount() async throws {
+        try await call { try await api().rpc("delete_my_account").execute() }
+        try? await client?.auth.signOut()
+        userID = nil
+        clear()
+    }
+
+    func roundEvents(_ roundID: UUID) async throws -> [RoundEvent] {
+        try await call {
+            try await api().from("round_events").select().eq("round_id", value: roundID)
+                .order("at", ascending: true).execute().value
+        }
+    }
+
     func history(of competitionID: UUID) async throws -> [Round] {
         try await call {
             try await api().from("rounds")
@@ -244,9 +325,29 @@ final class BackendService {
         _ = try? await client?.rpc("report_progress", params: ProgressParams(p_round: roundID, p_progress: progress, p_mission: mission)).execute()
     }
 
+    struct StartMissionParams: Encodable { let p_round: UUID; let p_mission: MissionConfig }
+
+    /// Début de mission horodaté par le serveur (base du contrôle de durée minimale).
+    func startMission(roundID: UUID, mission: MissionConfig) async throws {
+        try await call { try await api().rpc("start_mission", params: StartMissionParams(p_round: roundID, p_mission: mission)).execute() }
+    }
+
+    func heartbeat(roundID: UUID) async {
+        _ = try? await client?.rpc("heartbeat", params: ["p_round": roundID]).execute()
+    }
+
+    func abandon(roundID: UUID) async throws {
+        try await call { try await api().rpc("abandon_round", params: ["p_round": roundID]).execute() }
+    }
+
+    struct CompleteParams: Encodable { let p_round: UUID; let p_proof: MissionProof }
+
     /// Valide la mission côté serveur ; retourne le rang attribué par le serveur.
-    func completeMission(roundID: UUID) async throws -> Int {
-        let rank: Int = try await call { try await api().rpc("complete_mission", params: ["p_round": roundID]).execute().value }
+    /// L'heure de fin, le rang et l'XP sont décidés par le serveur, pas par l'app.
+    func completeMission(roundID: UUID, proof: MissionProof) async throws -> Int {
+        let rank: Int = try await call {
+            try await api().rpc("complete_mission_v2", params: CompleteParams(p_round: roundID, p_proof: proof)).execute().value
+        }
         await refreshProfile()
         await refreshLeaderboard()
         return rank
@@ -282,6 +383,8 @@ final class BackendService {
     }
 
     // MARK: - Classement
+
+    func refreshLeaderboardIfNeeded() async { if leaderboard.isEmpty { await refreshLeaderboard() } }
 
     func refreshLeaderboard() async {
         guard let client, userID != nil else { return }

@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Debout — le réveil devient une course</title>
+<meta name="description" content="Programme ton réveil à la même heure que tes amis. Le premier à terminer sa mission gagne.">
+<meta name="theme-color" content="#FF7A45">
+<link rel="icon" href="/icon.png">
+<link rel="stylesheet" href="/style.css">
+<script src="/config.js"></script>
+</head>
+<body>
+<main class="card">
+  <div class="logo">⏰</div>
+  <p class="eyebrow">Debout</p>
+  <h1>Le réveil devient une course.</h1>
+  <p class="muted">Programme ton réveil à la même heure que tes amis. Le premier à terminer sa mission (pompes, QR code dans la cuisine, calcul mental…) gagne la manche.</p>
+  <div class="actions">
+    <a id="install" class="btn primary" href="#">Installer Debout sur iPhone</a>
+  </div>
+</main>
+<footer><a href="/privacy">Confidentialité</a></footer>
+<script>
+  (function () {
+    var c = window.DEBOUT_CONFIG || {}, a = document.getElementById('install');
+    var url = c.appStoreURL || c.testFlightURL;
+    if (url) a.href = url; else a.hidden = true;
+  })();
+</script>
+</body>
+</html>

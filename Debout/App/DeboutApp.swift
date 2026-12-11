@@ -19,12 +19,16 @@ struct DeboutApp: App {
                 .onReceive(NotificationCenter.default.publisher(for: .deboutPendingLaunch)) { _ in
                     model.checkForWake()
                 }
+                // Schéma maison debout://invite/CODE (bouton de la page web, QR…).
+                .onOpenURL { url in model.handle(url: url) }
+                // Universal Links https://<domaine>/invite/CODE.
+                .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
+                    if let url = activity.webpageURL { model.handle(url: url) }
+                }
         }
         .onChange(of: scenePhase) { _, phase in
             guard phase == .active else { return }
-            model.alarmService.refreshReliability()
-            model.checkForWake()
-            Task { await model.backend.refreshAll() }
+            Task { await model.becameActive() }
         }
     }
 }

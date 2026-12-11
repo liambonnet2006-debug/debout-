@@ -1,8 +1,21 @@
 // Réglages partagés. Les valeurs personnelles vont dans Secrets.xcconfig (non versionné).
+// Aucune clé SECRÈTE ici : seule la clé « anon » (publique, protégée par la RLS) est embarquée.
 DEBOUT_BUNDLE_ID = com.example.debout
 DEBOUT_APP_GROUP = group.$(DEBOUT_BUNDLE_ID)
 DEBOUT_TEAM_ID =
 SUPABASE_HOST =
 SUPABASE_ANON_KEY =
 
+// Domaine des liens d'invitation (Universal Links), sans https:// : ex. debout.app
+DEBOUT_INVITE_DOMAIN =
+// Identifiant numérique App Store (App Store Connect > Informations sur l'app > Apple ID).
+DEBOUT_APP_STORE_ID =
+
+// Entitlements :
+//  - « full » (compte Apple Developer payant) : Screen Time + Universal Links ;
+//  - « free » (compte gratuit) : sans Screen Time ni Universal Links.
+DEBOUT_ENTITLEMENTS_APP = Debout/Debout.entitlements
+DEBOUT_ENTITLEMENTS_MONITOR = DeboutMonitor/DeboutMonitor.entitlements
+
+#include "Version.xcconfig"
 #include? "Secrets.xcconfig"

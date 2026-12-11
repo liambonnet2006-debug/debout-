@@ -24,7 +24,15 @@ public enum AlarmSchedule {
 
     public static func nextFireDate(for alarm: WakeAlarm, after date: Date, calendar: Calendar = .current) -> Date? {
         guard alarm.isEnabled else { return nil }
-        return nextFireDate(hour: alarm.hour, minute: alarm.minute, weekdays: alarm.weekdays, after: date, calendar: calendar)
+        return nextFireDate(hour: alarm.hour, minute: alarm.minute, weekdays: alarm.weekdays, after: date,
+                            calendar: alarm.calendar(default: calendar))
+    }
+
+    /// Dernière sonnerie d'un réveil (dans son propre fuseau s'il est lié à une compétition).
+    public static func lastFireDate(for alarm: WakeAlarm, onOrBefore date: Date, lookback: TimeInterval,
+                                    calendar: Calendar = .current) -> Date? {
+        lastFireDate(hour: alarm.hour, minute: alarm.minute, weekdays: alarm.weekdays, onOrBefore: date,
+                     lookback: lookback, calendar: alarm.calendar(default: calendar))
     }
 
     /// Dernière sonnerie théorique au plus tard à `date` (incluse), dans la fenêtre `lookback`.

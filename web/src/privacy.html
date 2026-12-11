@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Politique de confidentialité — Debout</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<main class="card legal">
+<h1>Politique de confidentialité</h1>
+<p class="muted small">Dernière mise à jour : {{UPDATED}}</p>
+
+<p>Debout est une application de réveil compétitif. Cette page explique quelles données sont traitées, pourquoi, et comment les supprimer. Responsable du traitement : {{PUBLISHER}} — contact : <a href="mailto:{{CONTACT}}">{{CONTACT}}</a>.</p>
+
+<h2>1. Données qui restent sur ton iPhone</h2>
+<ul>
+  <li><b>Réveils, historique solo, personnalisation</b> : stockés localement, chiffrés par iOS (protection de fichiers).</li>
+  <li><b>Photos de référence</b> (lit fait, objet) et <b>photos de mission</b> : analysées sur l'iPhone par Vision. <b>Aucune photo n'est envoyée</b> à nos serveurs.</li>
+  <li><b>Caméra</b> (squats, QR code, code-barres) : images traitées en direct sur l'iPhone, jamais enregistrées ni transmises.</li>
+  <li><b>Mouvements</b> (podomètre, accéléromètre, capteur de proximité) : utilisés uniquement pendant une mission, jamais transmis. Seul le compteur de la mission (ex. « 20 pompes ») est envoyé lors d'une compétition.</li>
+  <li><b>Screen Time</b> : iOS ne fournit à Debout que des jetons anonymes ; Debout ne sait pas quelles apps tu bloques ni comment tu utilises ton iPhone.</li>
+</ul>
+
+<h2>2. Données envoyées au serveur (si tu crées un compte)</h2>
+<ul>
+  <li><b>Adresse e-mail et mot de passe</b> (chiffré) : connexion. Ton e-mail n'est jamais montré aux autres joueurs.</li>
+  <li><b>Pseudo, avatar, décoration de chambre, code ami</b> : visibles par tes amis et les membres de tes défis.</li>
+  <li><b>Amis, défis, invitations</b> : pour jouer ensemble.</li>
+  <li><b>Résultats de compétition</b> : heure de réveil, progression, heure de validation, type de mission, rang, XP. Ces heures sont fixées par le serveur.</li>
+</ul>
+<p>Hébergement : Supabase (base PostgreSQL), dans la région choisie lors de la création du projet. Accès protégé par des règles de sécurité au niveau des lignes : chaque joueur ne voit que ses données, celles de ses amis et celles de ses défis.</p>
+
+<h2>3. Ce que nous ne faisons pas</h2>
+<ul>
+  <li>Aucune publicité, aucun traceur, aucune revente de données, aucun suivi entre apps (pas de demande « App Tracking Transparency »).</li>
+  <li>Aucune donnée de santé (HealthKit) n'est lue.</li>
+</ul>
+
+<h2>4. Durée de conservation et suppression</h2>
+<p>Les données du compte sont conservées tant que le compte existe. Tu peux supprimer ton compte à tout moment dans <b>Profil → Paramètres → Supprimer mon compte</b> : ton profil, tes amitiés, tes résultats et les défis que tu as créés sont effacés immédiatement du serveur. Les données locales disparaissent en supprimant l'app.</p>
+
+<h2>5. Tes droits (RGPD)</h2>
+<p>Tu peux demander l'accès, la rectification ou l'effacement de tes données, ou t'opposer à leur traitement, en écrivant à <a href="mailto:{{CONTACT}}">{{CONTACT}}</a>. Tu peux aussi saisir la CNIL (cnil.fr).</p>
+
+<h2>6. Enfants</h2>
+<p>Debout n'est pas destiné aux enfants de moins de 13 ans.</p>
+</main>
+<footer><a href="/">Debout</a></footer>
+</body>
+</html>

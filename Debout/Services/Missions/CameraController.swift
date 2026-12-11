@@ -5,7 +5,10 @@ import SwiftUI
 
 /// Session caméra unique pour les missions : flux vidéo (squats), photo (lit/objet), QR code.
 final class CameraController: NSObject, @unchecked Sendable {
-    enum Mode { case video, photo, qr }
+    enum Mode { case video, photo, qr, barcode }
+
+    /// Codes-barres produits courants (alimentaire, cosmétique) + DataMatrix.
+    static let barcodeTypes: [AVMetadataObject.ObjectType] = [.ean13, .ean8, .upce, .code128, .code39, .code93, .itf14, .dataMatrix]
 
     let session = AVCaptureSession()
     private let queue = DispatchQueue(label: "debout.camera")
@@ -16,7 +19,7 @@ final class CameraController: NSObject, @unchecked Sendable {
 
     /// Images vidéo (appelé sur la file caméra).
     var onFrame: ((CMSampleBuffer) -> Void)?
-    /// QR codes détectés (appelé sur la file principale).
+    /// QR codes / codes-barres détectés (appelé sur la file principale).
     var onQRCode: ((String) -> Void)?
 
     static func requestAccess() async -> Bool {
@@ -53,11 +56,12 @@ final class CameraController: NSObject, @unchecked Sendable {
         case .photo:
             guard session.canAddOutput(photoOutput) else { throw CameraError.unavailable }
             session.addOutput(photoOutput)
-        case .qr:
+        case .qr, .barcode:
             guard session.canAddOutput(metadataOutput) else { throw CameraError.unavailable }
             session.addOutput(metadataOutput)
             metadataOutput.setMetadataObjectsDelegate(self, queue: .main)
-            metadataOutput.metadataObjectTypes = [.qr]
+            let wanted: [AVMetadataObject.ObjectType] = mode == .qr ? [.qr] : Self.barcodeTypes
+            metadataOutput.metadataObjectTypes = wanted.filter(metadataOutput.availableMetadataObjectTypes.contains)
         }
     }
 

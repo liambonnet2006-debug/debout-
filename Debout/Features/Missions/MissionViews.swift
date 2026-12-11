@@ -304,9 +304,9 @@ final class QRSessionModel {
     var error: String?
     var wrongCode = false
 
-    func start(expected: String, onMatch: @escaping () -> Void) async {
+    func start(expected: String, mode: CameraController.Mode = .qr, onMatch: @escaping () -> Void) async {
         guard await CameraController.requestAccess() else { error = "Accès caméra refusé (Réglages > Debout)."; return }
-        do { try camera.configure(mode: .qr, position: .back) } catch { self.error = error.localizedDescription; return }
+        do { try camera.configure(mode: mode, position: .back) } catch { self.error = error.localizedDescription; return }
         camera.onQRCode = { [weak self] value in
             if value == expected {
                 self?.camera.stop()
@@ -322,6 +322,7 @@ final class QRSessionModel {
 struct QRMissionView: View {
     @Binding var progress: MissionProgress
     let reference: MissionReference?
+    var isBarcode = false
     @State private var model = QRSessionModel()
 
     var body: some View {
@@ -333,16 +334,97 @@ struct QRMissionView: View {
                     RoundedRectangle(cornerRadius: 24).stroke(.white.opacity(0.9), style: StrokeStyle(lineWidth: 4, dash: [18, 10]))
                         .frame(width: 220, height: 220)
                 }
-            Text("Va scanner le QR code « \(reference?.name ?? "") ».").font(Theme.rounded(15, .semibold))
-            if model.wrongCode { ErrorBanner(message: "Ce n'est pas ton QR code Debout.") }
+            Text(isBarcode ? "Va scanner le code-barres de « \(reference?.name ?? "") »."
+                           : "Va scanner le QR code « \(reference?.name ?? "") ».").font(Theme.rounded(15, .semibold))
+            if model.wrongCode {
+                ErrorBanner(message: isBarcode ? "Ce n'est pas le bon produit." : "Ce n'est pas ton QR code Debout.")
+            }
             if let e = model.error { ErrorBanner(message: e) }
         }
         .task {
             guard let expected = reference?.payload else { return }
-            await model.start(expected: expected) {
-                progress.completeBinary(by: .qrPayload)
+            await model.start(expected: expected, mode: isBarcode ? .barcode : .qr) {
+                progress.completeBinary(by: isBarcode ? .barcodePayload : .qrPayload)
             }
         }
         .onDisappear { model.camera.stop() }
+    }
+}
+
+
+// MARK: - Mémoire
+
+/// Grille 3×3 : la séquence s'allume, puis il faut la reproduire.
+struct MemoryMissionView: View {
+    @Binding var progress: MissionProgress
+    @State private var game: MemoryChallenge
+    @State private var lit: Int?
+    @State private var showing = true
+    @State private var flashError = false
+
+    init(progress: Binding<MissionProgress>) {
+        _progress = progress
+        let m = progress.wrappedValue.mission
+        _game = State(initialValue: MemoryChallenge(rounds: m.target, difficulty: m.difficulty,
+                                                    seed: UInt64.random(in: 1...UInt64.max)))
+    }
+
+    var body: some View {
+        VStack(spacing: 16) {
+            Text(showing ? "Mémorise la séquence…" : "À toi ! (\(game.currentLength) cases)")
+                .font(Theme.rounded(18, .heavy))
+                .contentTransition(.opacity)
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 3), spacing: 12) {
+                ForEach(0..<MemoryChallenge.gridSize, id: \.self) { cell in
+                    Button { tap(cell) } label: {
+                        RoundedRectangle(cornerRadius: 18, style: .continuous)
+                            .fill(lit == cell ? AnyShapeStyle(Theme.sunriseGradient) : AnyShapeStyle(Color.primary.opacity(0.08)))
+                            .aspectRatio(1, contentMode: .fit)
+                            .scaleEffect(lit == cell ? 1.06 : 1)
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(showing)
+                    .accessibilityLabel("Case \(cell + 1)")
+                }
+            }
+            .padding(4)
+            .background(flashError ? Theme.danger.opacity(0.25) : .clear, in: RoundedRectangle(cornerRadius: 22))
+            .animation(.spring(duration: 0.25), value: lit)
+            Text("Erreurs : \(game.mistakes)").font(Theme.rounded(12, .semibold)).foregroundStyle(.secondary)
+        }
+        .task(id: game.completedRounds) { await play() }
+    }
+
+    private func play() async {
+        showing = true
+        try? await Task.sleep(for: .milliseconds(700))
+        for cell in game.sequence {
+            lit = cell
+            try? await Task.sleep(for: .milliseconds(550))
+            lit = nil
+            try? await Task.sleep(for: .milliseconds(180))
+        }
+        showing = false
+    }
+
+    private func tap(_ cell: Int) {
+        lit = cell
+        Task { try? await Task.sleep(for: .milliseconds(150)); if lit == cell { lit = nil } }
+        switch game.tap(cell) {
+        case .correct: Haptics.tap()
+        case .sequenceDone:
+            progress.update(current: game.completedRounds)
+        case .finished:
+            progress.update(current: game.completedRounds)
+            progress.markValidated(by: .memorySequence)
+        case .mistake:
+            Haptics.error()
+            flashError = true
+            Task {
+                try? await Task.sleep(for: .milliseconds(400))
+                flashError = false
+                await play()   // on remontre la même séquence
+            }
+        }
     }
 }

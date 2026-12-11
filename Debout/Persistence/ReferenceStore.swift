@@ -5,12 +5,12 @@ import DeboutCore
 /// Références des missions « préparées » : photos de référence (lit fait, objet)
 /// et secrets des QR codes. Stockées localement, protégées par iOS.
 struct MissionReference: Codable, Identifiable, Hashable {
-    enum Kind: String, Codable { case photo, qr }
+    enum Kind: String, Codable { case photo, qr, barcode }
     var id: String
     var kind: Kind
     var missionKind: MissionKind
     var name: String
-    /// Pour un QR : contenu secret attendu.
+    /// Pour un QR : contenu secret attendu. Pour un code-barres : valeur scannée attendue.
     var payload: String?
     var createdAt: Date
 }
@@ -57,6 +57,14 @@ final class ReferenceStore {
         // Secret aléatoire : impossible à deviner, donc impossible à scanner depuis une autre source.
         let secret = "debout://qr/\(UUID().uuidString)-\(UUID().uuidString.prefix(8))"
         let ref = MissionReference(id: UUID().uuidString, kind: .qr, missionKind: .qrCode, name: name, payload: secret, createdAt: Date())
+        references.append(ref)
+        persist()
+        return ref
+    }
+
+    /// Code-barres d'un produit de la maison (scanné une première fois pour servir de référence).
+    func addBarcode(_ payload: String, name: String) -> MissionReference {
+        let ref = MissionReference(id: UUID().uuidString, kind: .barcode, missionKind: .barcode, name: name, payload: payload, createdAt: Date())
         references.append(ref)
         persist()
         return ref

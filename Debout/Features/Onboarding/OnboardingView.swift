@@ -4,6 +4,7 @@ import DeboutCore
 struct OnboardingView: View {
     @Environment(AppModel.self) private var model
     @State private var page = 0
+    @State private var showPaste = false
 
     var body: some View {
         ZStack {
@@ -30,6 +31,7 @@ struct OnboardingView: View {
             Spacer()
             Button("C'est parti") { withAnimation { page = 1 } }
                 .buttonStyle(ChunkyButtonStyle(color: .white, shadow: .black.opacity(0.2), foreground: Theme.sunrise))
+            invitationEntry
         }
         .padding(24)
         .padding(.bottom, 30)
@@ -54,6 +56,22 @@ struct OnboardingView: View {
         }
         .padding(24)
         .padding(.bottom, 30)
+    }
+
+    /// iOS ne transmet pas un lien à une app installée après coup depuis l'App Store :
+    /// l'ami qui vient d'installer Debout recolle le lien (copié par la page d'invitation).
+    @ViewBuilder private var invitationEntry: some View {
+        if model.pendingLink != nil {
+            Label("Invitation enregistrée : elle s'ouvrira à la fin de la configuration.", systemImage: "checkmark.seal.fill")
+                .font(Theme.rounded(14, .bold)).foregroundStyle(.white)
+        } else if showPaste {
+            PasteCodeField()
+                .padding(12)
+                .background(.white.opacity(0.9), in: RoundedRectangle(cornerRadius: 16))
+        } else {
+            Button("J'ai reçu un lien d'invitation") { withAnimation { showPaste = true } }
+                .font(Theme.rounded(15, .bold)).foregroundStyle(.white)
+        }
     }
 
     private func permissionRow(_ symbol: String, _ title: String, _ text: String) -> some View {

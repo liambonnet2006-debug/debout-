@@ -10,5 +10,10 @@
 	<true/>
 	<key>com.apple.developer.family-controls</key>
 	<true/>
+	<key>com.apple.developer.associated-domains</key>
+	<array>
+		<string>applinks:$(DEBOUT_INVITE_DOMAIN)</string>
+		<string>applinks:www.$(DEBOUT_INVITE_DOMAIN)</string>
+	</array>
 </dict>
 </plist>

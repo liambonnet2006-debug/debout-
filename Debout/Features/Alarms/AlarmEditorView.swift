@@ -165,33 +165,25 @@ struct MissionPicker: View {
     @Binding var mission: MissionConfig
     @Environment(AppModel.self) private var model
     @State private var capturingReference = false
+    @State private var scanningBarcode = false
     @State private var showingQR: MissionReference?
 
     var body: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 96), spacing: 10)], spacing: 10) {
-            ForEach(MissionKind.allCases) { kind in
-                let selected = mission.kind == kind
-                Button {
-                    Haptics.tap()
-                    mission = MissionConfig(kind: kind, difficulty: mission.difficulty,
-                                            referenceID: model.references.references(for: kind).last?.id)
-                } label: {
-                    VStack(spacing: 6) {
-                        Image(systemName: kind.symbol).font(.system(size: 22, weight: .bold))
-                        Text(kind.title).font(Theme.rounded(11, .bold)).multilineTextAlignment(.center).lineLimit(2)
-                    }
-                    .frame(maxWidth: .infinity, minHeight: 74)
-                    .background(selected ? AnyShapeStyle(Theme.sunriseGradient) : AnyShapeStyle(Color.primary.opacity(0.06)),
-                                in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                    .foregroundStyle(selected ? .white : .primary)
+        ForEach(MissionCategory.allCases) { category in
+            VStack(alignment: .leading, spacing: 8) {
+                Text(category.title.uppercased()).font(Theme.rounded(11, .heavy)).foregroundStyle(.secondary)
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 96), spacing: 10)], spacing: 10) {
+                    ForEach(category.kinds) { kind in tile(kind) }
                 }
-                .buttonStyle(.plain)
             }
+            .padding(.vertical, 4)
         }
-        .padding(.vertical, 6)
         .sheet(item: $showingQR) { ref in QRCodeSheet(reference: ref) }
         .sheet(isPresented: $capturingReference) {
             ReferenceCaptureView(kind: mission.kind) { ref in mission.referenceID = ref.id }
+        }
+        .sheet(isPresented: $scanningBarcode) {
+            BarcodeCaptureView { ref in mission.referenceID = ref.id }
         }
 
         if mission.kind.targetOptions.count > 1 {
@@ -200,13 +192,57 @@ struct MissionPicker: View {
             }
             .pickerStyle(.segmented)
         }
-        if mission.kind == .math {
+        if mission.kind == .math || mission.kind == .memory {
             Picker("Difficulté", selection: $mission.difficulty) {
                 ForEach(MathDifficulty.allCases) { Text($0.title).tag($0) }
             }
             .pickerStyle(.segmented)
         }
+        reliabilityNote
         if mission.kind.needsReference { referenceRows }
+    }
+
+    private func tile(_ kind: MissionKind) -> some View {
+        let selected = mission.kind == kind
+        return Button {
+            Haptics.tap()
+            withAnimation(.snappy) {
+                mission = MissionConfig(kind: kind, difficulty: mission.difficulty,
+                                        referenceID: model.references.references(for: kind).last?.id)
+            }
+        } label: {
+            VStack(spacing: 6) {
+                Image(systemName: kind.symbol).font(.system(size: 22, weight: .bold))
+                Text(kind.title).font(Theme.rounded(11, .bold)).multilineTextAlignment(.center).lineLimit(2)
+            }
+            .frame(maxWidth: .infinity, minHeight: 74)
+            .background(selected ? AnyShapeStyle(Theme.sunriseGradient) : AnyShapeStyle(Color.primary.opacity(0.06)),
+                        in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .foregroundStyle(selected ? .white : .primary)
+            .overlay(alignment: .topTrailing) {
+                if kind.reliability == .weak {
+                    Image(systemName: "exclamationmark.circle.fill").font(.system(size: 12))
+                        .foregroundStyle(selected ? .white : Theme.amber).padding(6)
+                }
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(kind.title), \(kind.reliability.title)")
+    }
+
+    /// Fiabilité affichée honnêtement : aucune mission n'est présentée comme infaillible.
+    private var reliabilityNote: some View {
+        let r = mission.kind.reliability
+        return VStack(alignment: .leading, spacing: 4) {
+            Label(r.title, systemImage: r == .strong ? "checkmark.shield.fill" : (r == .medium ? "shield.lefthalf.filled" : "exclamationmark.triangle.fill"))
+                .font(Theme.rounded(13, .bold))
+                .foregroundStyle(r == .strong ? Theme.success : (r == .medium ? Theme.sunrise : Theme.amber))
+            Text(mission.kind.validationDescription).font(.footnote).foregroundStyle(.secondary)
+            if let limit = mission.kind.knownLimitation {
+                Text("Limite : \(limit)").font(.footnote).foregroundStyle(.secondary)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     @ViewBuilder private var referenceRows: some View {
@@ -228,17 +264,77 @@ struct MissionPicker: View {
             .onTapGesture { mission.referenceID = ref.id }
             .swipeActions { Button("Supprimer", role: .destructive) { model.references.delete(ref) } }
         }
-        if mission.kind == .qrCode {
+        switch mission.kind {
+        case .qrCode:
             Button {
                 let ref = model.references.addQRCode(name: "QR \(refs.count + 1)")
                 mission.referenceID = ref.id
                 showingQR = ref
             } label: { Label("Créer un QR code à imprimer", systemImage: "qrcode") }
-        } else {
+        case .barcode:
+            Button { scanningBarcode = true } label: {
+                Label("Scanner un produit de référence", systemImage: "barcode.viewfinder")
+            }
+        default:
             Button { capturingReference = true } label: {
                 Label(mission.kind == .bedPhoto ? "Photographier mon lit fait" : "Photographier l'objet de référence",
                       systemImage: "camera.fill")
             }
+        }
+    }
+}
+
+/// Enregistre le code-barres d'un produit gardé dans une autre pièce.
+struct BarcodeCaptureView: View {
+    let onSaved: (MissionReference) -> Void
+    @Environment(AppModel.self) private var app
+    @Environment(\.dismiss) private var dismiss
+    @State private var camera = CameraController()
+    @State private var scanned: String?
+    @State private var name = ""
+    @State private var error: String?
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 14) {
+                CameraPreview(session: camera.session)
+                    .frame(height: 320)
+                    .clipShape(RoundedRectangle(cornerRadius: Theme.corner, style: .continuous))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 12).stroke(.white.opacity(0.9), lineWidth: 3).frame(width: 260, height: 120)
+                    }
+                if let scanned {
+                    Label("Code lu : \(scanned)", systemImage: "checkmark.circle.fill").foregroundStyle(Theme.success)
+                        .font(Theme.rounded(14, .bold))
+                    TextField("Nom du produit (ex. « Dentifrice »)", text: $name).textFieldStyle(.roundedBorder)
+                    Button("Enregistrer") {
+                        let title = name.trimmingCharacters(in: .whitespaces)
+                        onSaved(app.references.addBarcode(scanned, name: title.isEmpty ? "Produit" : title))
+                        dismiss()
+                    }
+                    .buttonStyle(.chunky)
+                } else {
+                    Text("Choisis un produit qui reste dans une autre pièce (cuisine, salle de bain) et scanne son code-barres.")
+                        .font(Theme.rounded(14, .semibold)).multilineTextAlignment(.center)
+                }
+                if let error { ErrorBanner(message: error) }
+            }
+            .padding(20)
+            .navigationTitle("Code-barres de référence")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Annuler") { dismiss() } } }
+            .task {
+                guard await CameraController.requestAccess() else { error = "Accès caméra refusé (Réglages > Debout)."; return }
+                do { try camera.configure(mode: .barcode, position: .back) } catch { self.error = error.localizedDescription; return }
+                camera.onQRCode = { value in
+                    guard scanned == nil else { return }
+                    Haptics.success()
+                    scanned = value
+                    camera.stop()
+                }
+                camera.start()
+            }
+            .onDisappear { camera.stop() }
         }
     }
 }

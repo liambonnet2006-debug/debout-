@@ -1,0 +1,5 @@
+// Version de l'app. Modifié par tools/bump_version.sh (ne pas éditer à la main en CI).
+// MARKETING_VERSION : version visible sur l'App Store (MAJEUR.MINEUR.CORRECTIF).
+// CURRENT_PROJECT_VERSION : numéro de build, strictement croissant à chaque envoi.
+MARKETING_VERSION = 1.0.0
+CURRENT_PROJECT_VERSION = 1

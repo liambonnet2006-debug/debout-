@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Invitation Debout</title>
+<meta name="description" content="Un ami te défie au réveil sur Debout : le premier sorti du lit gagne.">
+<meta property="og:title" content="Tu es défié·e au réveil sur Debout ⏰">
+<meta property="og:description" content="Le premier sorti du lit gagne. Ouvre le lien pour rejoindre le défi.">
+<meta property="og:image" content="/og.png">
+<meta name="theme-color" content="#FF7A45">
+<link rel="icon" href="/icon.png">
+<link rel="stylesheet" href="/style.css">
+<script src="/config.js"></script>
+<script>
+  // Smart App Banner de Safari : « Ouvrir » / « Obtenir », avec le lien transmis à l'app.
+  (function () {
+    var c = window.DEBOUT_CONFIG || {};
+    if (c.appStoreId) {
+      var m = document.createElement('meta');
+      m.name = 'apple-itunes-app';
+      m.content = 'app-id=' + c.appStoreId + ', app-argument=' + location.href.split('#')[0];
+      document.head.appendChild(m);
+    }
+  })();
+</script>
+</head>
+<body>
+<main class="card" id="app">
+  <div class="logo">⏰</div>
+  <p class="eyebrow">Debout</p>
+  <h1 id="title">Chargement de l'invitation…</h1>
+  <p id="subtitle" class="muted"></p>
+
+  <section id="details" class="details" hidden>
+    <h2 id="comp-title"></h2>
+    <ul>
+      <li><span>⏰</span><b id="comp-time"></b></li>
+      <li><span>🏁</span><b id="comp-mode"></b></li>
+      <li><span>🎯</span><b id="comp-mission"></b></li>
+      <li><span>👥</span><b id="comp-players"></b></li>
+    </ul>
+    <p id="expires" class="muted small"></p>
+  </section>
+
+  <p id="error" class="error" hidden></p>
+
+  <div id="actions" class="actions" hidden>
+    <a id="open" class="btn primary" href="#">J'ai déjà Debout : ouvrir le défi</a>
+    <a id="install" class="btn secondary" href="#">Installer Debout</a>
+    <p id="copied" class="note" hidden>✅ Lien copié. Après l'installation, ouvre Debout et touche « J'ai reçu un lien d'invitation » puis « Coller ».</p>
+    <ol class="steps">
+      <li>Installe Debout (gratuit).</li>
+      <li>Reviens sur ce message et touche à nouveau le lien : le défi s'ouvre directement dans l'app.</li>
+      <li>Ou colle le lien dans l'app (il est copié automatiquement quand tu touches « Installer »).</li>
+    </ol>
+    <p class="muted small">Tu es dans Instagram, Snapchat ou Messenger&nbsp;? Si rien ne s'ouvre, touche « ⋯ » puis « Ouvrir dans Safari ».</p>
+  </div>
+  <p class="code muted small" id="code"></p>
+</main>
+<footer><a href="/privacy">Confidentialité</a></footer>
+<script src="/invite.js"></script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+# Pages dynamiques côté client (statut 200 = réécriture, pas de redirection visible).
+/invite/*   /invite.html   200
+/i/*        /invite.html   200
+/friend/*   /invite.html   200
+/f/*        /invite.html   200
+/privacy    /privacy.html  200

@@ -5,3 +5,4 @@ DerivedData/
 .build/
 .swiftpm/
 Config/Secrets.xcconfig
+web/dist/

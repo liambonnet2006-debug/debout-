@@ -1,0 +1,10 @@
+# Site des invitations (Universal Links). Variables à définir dans Netlify :
+# DEBOUT_TEAM_ID, DEBOUT_BUNDLE_ID, SUPABASE_HOST, SUPABASE_ANON_KEY,
+# DEBOUT_APP_STORE_ID (dès que l'app existe), DEBOUT_TESTFLIGHT_URL (optionnel), DEBOUT_CONTACT_EMAIL.
+[build]
+  base = "/"
+  command = "node web/build.mjs"
+  publish = "web/dist"
+
+[build.environment]
+  NODE_VERSION = "20"

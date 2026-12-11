@@ -26,14 +26,20 @@ final class LiveRoundModel {
                 if let old = lastProgress[res.userID], res.progress > old { pulses[res.userID, default: 0] += 1 }
                 lastProgress[res.userID] = res.progress
             }
-            round = r
-            if let alarmAt = round?.alarmAt, round?.closedAt == nil,
+            withAnimation(.snappy) { round = r }
+            error = nil
+            if let alarmAt = round?.alarmAt, round?.isOpen == true,
                CompetitionRules.isRoundOver(participants, alarmAt: alarmAt, now: Date()) {
                 await backend.closeRound(roundID)
             }
         } catch {
-            self.error = error.localizedDescription
+            // Le classement reste affiché ; on signale seulement la coupure.
+            self.error = "Connexion perdue, nouvel essai… (\(error.localizedDescription))"
         }
+    }
+
+    func isOffline(_ id: UUID, now: Date) -> Bool {
+        round?.results?.first { $0.userID == id }?.isDisconnected(now: now) ?? false
     }
 }
 
@@ -57,15 +63,21 @@ struct LiveCompetitionView: View {
                     if session.roundID == nil && session.warning == nil {
                         ProgressView("Connexion à la manche…").padding()
                     }
+                    if live.round?.isCancelled == true {
+                        ErrorBanner(message: "Cette manche a été annulée par le créateur du défi. Ta mission compte quand même pour ta série.")
+                    }
+                    if let e = live.error { ErrorBanner(message: e) }
                     ForEach(Array(live.participants.enumerated()), id: \.element.id) { index, p in
                         ParticipantRow(position: index + 1, participant: p, avatar: live.avatar(for: p.userID),
-                                       isMe: p.userID == model.backend.userID, alarmAt: session.fireDate)
+                                       isMe: p.userID == model.backend.userID, alarmAt: session.fireDate,
+                                       isOffline: live.isOffline(p.userID, now: now))
+                            .transition(.move(edge: .bottom).combined(with: .opacity))
                     }
                 }
                 .padding(20)
             }
             Button {
-                session.phase = .mission
+                model.beginMission(session)
             } label: {
                 Label(myResult?.status == .completed ? "Mission terminée" : "Commencer ma mission",
                       systemImage: session.mission.kind.symbol)
@@ -121,7 +133,7 @@ struct LiveCompetitionView: View {
             case .awake: state = .idle
             case .inProgress: state = .exercising(p.mission?.kind ?? .math)
             case .completed: state = p.rank == 1 ? .celebrating : .idle
-            case .failed: state = .defeated
+            case .failed, .abandoned: state = .defeated
             }
             return ScenePlayer(id: p.userID, name: p.username, avatar: live.avatar(for: p.userID), state: state,
                                pulse: live.pulse(for: p.userID))
@@ -135,10 +147,11 @@ struct ParticipantRow: View {
     let avatar: AvatarConfig
     let isMe: Bool
     let alarmAt: Date
+    var isOffline = false
 
     var body: some View {
         HStack(spacing: 12) {
-            Text(participant.status == .completed ? "\(participant.rank ?? position)" : "–")
+            Text(participant.status == .completed ? "\(participant.rank ?? position)" : (participant.status == .abandoned ? "✕" : "–"))
                 .font(Theme.rounded(18, .heavy))
                 .frame(width: 28)
                 .foregroundStyle(participant.rank == 1 ? Theme.amber : .secondary)
@@ -147,6 +160,10 @@ struct ParticipantRow: View {
                 HStack {
                     Text(participant.username + (isMe ? " (moi)" : "")).font(Theme.rounded(16, .heavy))
                     if participant.rank == 1 { Image(systemName: "crown.fill").foregroundStyle(Theme.amber) }
+                    if isOffline {
+                        Label("hors ligne", systemImage: "wifi.slash").labelStyle(.titleAndIcon)
+                            .font(Theme.rounded(11, .bold)).foregroundStyle(.secondary)
+                    }
                 }
                 Text(detail).font(Theme.rounded(12, .semibold)).foregroundStyle(.secondary)
                 ProgressView(value: participant.status == .completed ? 1 : participant.progress)
@@ -154,6 +171,7 @@ struct ParticipantRow: View {
             }
         }
         .padding(14)
+        .opacity(participant.status == .abandoned || participant.status == .failed ? 0.55 : 1)
         .background(isMe ? Theme.sunrise.opacity(0.1) : Theme.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
 
@@ -161,7 +179,7 @@ struct ParticipantRow: View {
         var parts = [participant.status.title]
         if let woke = participant.wokeAt { parts.append("réveillé à \(woke.formatted(date: .omitted, time: .shortened))") }
         if let done = participant.completedAt {
-            let s = Int(done.timeIntervalSince(alarmAt))
+            let s = max(0, Int(done.timeIntervalSince(alarmAt)))
             parts.append("en \(s / 60) min \(s % 60) s")
         }
         return parts.joined(separator: " · ")
