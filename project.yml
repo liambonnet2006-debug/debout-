@@ -52,8 +52,9 @@ targets:
           - CFBundleURLName: $(DEBOUT_BUNDLE_ID)
             CFBundleURLSchemes: [debout]
         UILaunchScreen: {}
-        UIRequiresFullScreen: true
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        # App iPhone uniquement ; sur iPad (mode compatibilité) Xcode exige toutes les orientations.
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false
         NSAlarmKitUsageDescription: "Debout programme de vrais réveils qui sonnent même en mode silencieux ou concentration."
