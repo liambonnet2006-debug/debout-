@@ -171,6 +171,18 @@ public struct MissionConfig: Codable, Hashable, Sendable {
         self.referenceID = referenceID
     }
 
+    enum CodingKeys: String, CodingKey { case kind, target, difficulty, referenceID }
+
+    /// Décodage tolérant : seul `kind` est obligatoire (JSON venant du serveur).
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let kind = try c.decode(MissionKind.self, forKey: .kind)
+        self.init(kind: kind,
+                  target: try c.decodeIfPresent(Int.self, forKey: .target),
+                  difficulty: try c.decodeIfPresent(MathDifficulty.self, forKey: .difficulty) ?? .medium,
+                  referenceID: try c.decodeIfPresent(String.self, forKey: .referenceID))
+    }
+
     public static let `default` = MissionConfig(kind: .math, target: 3)
 
     public var summary: String {

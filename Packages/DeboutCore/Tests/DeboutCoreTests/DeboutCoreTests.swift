@@ -262,3 +262,13 @@ final class FriendCodeTests: XCTestCase {
         XCTAssertEqual(try JSONDecoder().decode(CompetitionMode.self, from: Data("\"same_mission\"".utf8)), .sameMission)
     }
 }
+
+final class DecodingTests: XCTestCase {
+    func testMissionConfigTolerantDecoding() throws {
+        let m = try JSONDecoder().decode(MissionConfig.self, from: Data(#"{"kind":"pushups"}"#.utf8))
+        XCTAssertEqual(m.kind, .pushups)
+        XCTAssertEqual(m.target, 10)
+        XCTAssertEqual(m.difficulty, .medium)
+        XCTAssertThrowsError(try JSONDecoder().decode(MissionConfig.self, from: Data(#"{"target":3}"#.utf8)))
+    }
+}

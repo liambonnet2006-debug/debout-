@@ -1,0 +1,74 @@
+# Projet Xcode généré par XcodeGen :  brew install xcodegen && xcodegen generate
+name: Debout
+options:
+  deploymentTarget:
+    iOS: "26.0"
+  xcodeVersion: "26.0"
+  createIntermediateGroups: true
+configFiles:
+  Debug: Config/Debout.xcconfig
+  Release: Config/Debout.xcconfig
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    SWIFT_STRICT_CONCURRENCY: minimal
+    TARGETED_DEVICE_FAMILY: "1"
+    DEVELOPMENT_TEAM: $(DEBOUT_TEAM_ID)
+    CODE_SIGN_STYLE: Automatic
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+packages:
+  DeboutCore:
+    path: Packages/DeboutCore
+  Supabase:
+    url: https://github.com/supabase/supabase-swift
+    from: "2.30.0"
+targets:
+  Debout:
+    type: application
+    platform: iOS
+    sources:
+      - path: Debout
+    dependencies:
+      - package: DeboutCore
+      - package: Supabase
+        product: Supabase
+      - target: DeboutMonitor
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(DEBOUT_BUNDLE_ID)
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        CODE_SIGN_ENTITLEMENTS: Debout/Debout.entitlements
+    info:
+      path: Debout/Info.plist
+      properties:
+        CFBundleDisplayName: Debout
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        NSAlarmKitUsageDescription: "Debout programme de vrais réveils qui sonnent même en mode silencieux ou concentration."
+        NSCameraUsageDescription: "La caméra sert à valider tes missions : squats, photo du lit, photo d'objet et QR code."
+        NSMotionUsageDescription: "Le podomètre et l'accéléromètre servent à valider les missions de marche et de secousse."
+        DeboutSupabaseHost: $(SUPABASE_HOST)
+        DeboutSupabaseAnonKey: $(SUPABASE_ANON_KEY)
+        DeboutAppGroup: $(DEBOUT_APP_GROUP)
+  DeboutMonitor:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: DeboutMonitor
+      - path: Debout/Services/ScreenTime/SharedLockState.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(DEBOUT_BUNDLE_ID).monitor
+        CODE_SIGN_ENTITLEMENTS: DeboutMonitor/DeboutMonitor.entitlements
+    info:
+      path: DeboutMonitor/Info.plist
+      properties:
+        CFBundleDisplayName: Debout Monitor
+        DeboutAppGroup: $(DEBOUT_APP_GROUP)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.deviceactivity.monitor-extension
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).DeviceActivityMonitorExtension

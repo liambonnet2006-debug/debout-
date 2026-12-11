@@ -1,0 +1,8 @@
+// Réglages partagés. Les valeurs personnelles vont dans Secrets.xcconfig (non versionné).
+DEBOUT_BUNDLE_ID = com.example.debout
+DEBOUT_APP_GROUP = group.$(DEBOUT_BUNDLE_ID)
+DEBOUT_TEAM_ID =
+SUPABASE_HOST =
+SUPABASE_ANON_KEY =
+
+#include? "Secrets.xcconfig"
