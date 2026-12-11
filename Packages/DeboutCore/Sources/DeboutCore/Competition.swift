@@ -52,7 +52,7 @@ public enum CompetitionRules {
             case .inProgress: 1
             case .awake: 2
             case .sleeping: 3
-            case .failed: 4
+            case .failed, .abandoned: 4
             }
         }
         return results.sorted { a, b in
@@ -68,6 +68,22 @@ public enum CompetitionRules {
                 return a.username.localizedCaseInsensitiveCompare(b.username) == .orderedAscending
             }
         }
+    }
+
+    /// Rangs « sportifs » des participants qui ont terminé : deux heures de fin
+    /// identiques donnent le même rang (1, 1, 3). Miroir de `rank_at` côté serveur.
+    public static func ranks(_ results: [ParticipantResult]) -> [UUID: Int] {
+        let done = results.filter { $0.status == .completed }.compactMap { r in r.completedAt.map { (r.userID, $0) } }
+        var out: [UUID: Int] = [:]
+        for (id, t) in done { out[id] = 1 + done.filter { $0.1 < t }.count }
+        return out
+    }
+
+    /// Un joueur dont l'app n'a pas donné signe de vie depuis `timeout` est affiché « hors ligne ».
+    /// Ce n'est qu'un affichage : son résultat reste ouvert jusqu'à la fin de la manche.
+    public static func isDisconnected(lastSeen: Date?, status: ParticipantStatus, now: Date, timeout: TimeInterval = 90) -> Bool {
+        guard !status.isFinal, status != .sleeping, let lastSeen else { return false }
+        return now.timeIntervalSince(lastSeen) > timeout
     }
 
     public static func winner(of results: [ParticipantResult]) -> ParticipantResult? {

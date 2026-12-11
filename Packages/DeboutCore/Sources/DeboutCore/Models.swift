@@ -75,7 +75,7 @@ public enum AlarmSound: String, Codable, CaseIterable, Identifiable, Sendable {
 // MARK: - Missions
 
 public enum MissionKind: String, Codable, CaseIterable, Identifiable, Sendable {
-    case pushups, squats, steps, bedPhoto, objectPhoto, qrCode, math, shake
+    case pushups, squats, steps, bedPhoto, objectPhoto, qrCode, math, shake, memory, barcode
 
     public var id: String { rawValue }
 
@@ -89,6 +89,8 @@ public enum MissionKind: String, Codable, CaseIterable, Identifiable, Sendable {
         case .qrCode: "Scanner un QR code"
         case .math: "Calcul mental"
         case .shake: "Secouer le téléphone"
+        case .memory: "Mémoire"
+        case .barcode: "Scanner un code-barres"
         }
     }
 
@@ -102,6 +104,8 @@ public enum MissionKind: String, Codable, CaseIterable, Identifiable, Sendable {
         case .qrCode: "qrcode.viewfinder"
         case .math: "function"
         case .shake: "iphone.radiowaves.left.and.right"
+        case .memory: "square.grid.3x3.fill"
+        case .barcode: "barcode.viewfinder"
         }
     }
 
@@ -113,7 +117,8 @@ public enum MissionKind: String, Codable, CaseIterable, Identifiable, Sendable {
         case .steps: "pas"
         case .math: "calculs"
         case .shake: "secousses"
-        case .bedPhoto, .objectPhoto, .qrCode: ""
+        case .memory: "séquences"
+        case .bedPhoto, .objectPhoto, .qrCode, .barcode: ""
         }
     }
 
@@ -125,7 +130,8 @@ public enum MissionKind: String, Codable, CaseIterable, Identifiable, Sendable {
         case .steps: [500, 1000]
         case .math: [3, 5, 10]
         case .shake: [30, 60, 100]
-        case .bedPhoto, .objectPhoto, .qrCode: [1]
+        case .memory: [3, 5, 7]
+        case .bedPhoto, .objectPhoto, .qrCode, .barcode: [1]
         }
     }
 
@@ -135,7 +141,7 @@ public enum MissionKind: String, Codable, CaseIterable, Identifiable, Sendable {
     /// (photo de référence ou QR code imprimé).
     public var needsReference: Bool {
         switch self {
-        case .bedPhoto, .objectPhoto, .qrCode: true
+        case .bedPhoto, .objectPhoto, .qrCode, .barcode: true
         default: false
         }
     }
@@ -152,6 +158,95 @@ public enum MissionKind: String, Codable, CaseIterable, Identifiable, Sendable {
         case .qrCode: "Le QR code scanné doit correspondre exactement au code secret généré par l'app."
         case .math: "Les réponses sont vérifiées automatiquement."
         case .shake: "Accéléromètre : chaque pic au-delà de 2,2 g compte comme une secousse."
+        case .memory: "La séquence de cases à reproduire est générée au hasard ; une erreur fait recommencer la séquence."
+        case .barcode: "Le code-barres scanné doit être identique à celui enregistré (par ex. ton dentifrice ou ta boîte de café)."
+        }
+    }
+
+    /// Catégorie, pour organiser le choix des missions.
+    public var category: MissionCategory {
+        switch self {
+        case .pushups, .squats, .shake: .physical
+        case .math, .memory: .brain
+        case .steps, .qrCode, .barcode, .bedPhoto, .objectPhoto: .moving
+        }
+    }
+
+    /// Fiabilité de la validation, affichée honnêtement à l'utilisateur.
+    public var reliability: ValidationReliability {
+        switch self {
+        case .qrCode, .barcode, .math, .memory: .strong
+        case .steps, .squats, .bedPhoto, .objectPhoto: .medium
+        case .pushups, .shake: .weak
+        }
+    }
+
+    /// Faille connue de la validation (nil si la validation est robuste).
+    public var knownLimitation: String? {
+        switch self {
+        case .pushups: "Le capteur de proximité ne voit pas ton corps : une main passée devant l'écran compte aussi."
+        case .shake: "On peut secouer le téléphone sans sortir du lit."
+        case .steps: "Le podomètre peut être trompé en agitant le téléphone de façon régulière."
+        case .squats: "Vision peut se tromper dans le noir ou si le corps n'est pas entièrement visible."
+        case .bedPhoto, .objectPhoto: "Une photo de la photo de référence (sur un autre écran) peut passer le contrôle."
+        case .qrCode: "Une photo du QR code gardée près du lit permet de tricher : garde-le uniquement dans l'autre pièce."
+        case .barcode: "Le même produit acheté en double peut être gardé près du lit."
+        case .math, .memory: nil
+        }
+    }
+
+    /// Niveaux de difficulté proposés (cible associée à chaque niveau).
+    public func target(for level: MissionLevel) -> Int {
+        let o = targetOptions
+        switch level {
+        case .easy: return o.first ?? 1
+        case .normal: return o.count > 1 ? o[1] : (o.first ?? 1)
+        case .hard: return o.last ?? 1
+        }
+    }
+}
+
+public enum MissionCategory: String, CaseIterable, Identifiable, Sendable {
+    case physical, brain, moving
+    public var id: String { rawValue }
+    public var title: String {
+        switch self {
+        case .physical: "Physique"
+        case .brain: "Réflexion"
+        case .moving: "Se déplacer"
+        }
+    }
+    public var kinds: [MissionKind] { MissionKind.allCases.filter { $0.category == self } }
+}
+
+public enum ValidationReliability: Int, Comparable, Sendable {
+    case weak = 0, medium, strong
+    public static func < (a: Self, b: Self) -> Bool { a.rawValue < b.rawValue }
+    public var title: String {
+        switch self {
+        case .weak: "Validation contournable"
+        case .medium: "Validation fiable en conditions normales"
+        case .strong: "Validation robuste"
+        }
+    }
+}
+
+/// Niveau de difficulté générique d'une mission.
+public enum MissionLevel: String, CaseIterable, Identifiable, Sendable {
+    case easy, normal, hard
+    public var id: String { rawValue }
+    public var title: String {
+        switch self {
+        case .easy: "Doux"
+        case .normal: "Normal"
+        case .hard: "Hardcore"
+        }
+    }
+    public var mathDifficulty: MathDifficulty {
+        switch self {
+        case .easy: .easy
+        case .normal: .medium
+        case .hard: .hard
         }
     }
 }
@@ -185,9 +280,29 @@ public struct MissionConfig: Codable, Hashable, Sendable {
 
     public static let `default` = MissionConfig(kind: .math, target: 3)
 
+    /// Mission préréglée pour un niveau de difficulté.
+    public static func preset(_ kind: MissionKind, level: MissionLevel, referenceID: String? = nil) -> MissionConfig {
+        MissionConfig(kind: kind, target: kind.target(for: level), difficulty: level.mathDifficulty, referenceID: referenceID)
+    }
+
+    /// Durée minimale plausible (secondes). Miroir exact de `min_mission_seconds`
+    /// côté serveur : une complétion plus rapide est rejetée (`implausible_completion`).
+    public var minimumPlausibleSeconds: Double {
+        switch kind {
+        case .pushups: 1.0 * Double(target)
+        case .squats: 1.2 * Double(target)
+        case .steps: 0.33 * Double(target)
+        case .shake: 0.12 * Double(target)
+        case .math: 2.0 * Double(target)
+        case .memory: 3.0 * Double(target)
+        case .qrCode, .barcode, .bedPhoto, .objectPhoto: 5
+        }
+    }
+
     public var summary: String {
         switch kind {
-        case .bedPhoto, .objectPhoto, .qrCode: kind.title
+        case .bedPhoto, .objectPhoto, .qrCode, .barcode: kind.title
+        case .memory: "\(target) séquences à mémoriser"
         case .math: "\(target) calculs (\(difficulty.title.lowercased()))"
         default: "\(target) \(kind.unit)"
         }
@@ -273,7 +388,7 @@ public enum CompetitionMode: String, Codable, CaseIterable, Identifiable, Sendab
 }
 
 public enum ParticipantStatus: String, Codable, CaseIterable, Sendable {
-    case sleeping, awake, inProgress = "in_progress", completed, failed
+    case sleeping, awake, inProgress = "in_progress", completed, failed, abandoned
 
     public var title: String {
         switch self {
@@ -282,8 +397,9 @@ public enum ParticipantStatus: String, Codable, CaseIterable, Sendable {
         case .inProgress: "En mission"
         case .completed: "Mission validée"
         case .failed: "Échec"
+        case .abandoned: "Abandon"
         }
     }
 
-    public var isFinal: Bool { self == .completed || self == .failed }
+    public var isFinal: Bool { self == .completed || self == .failed || self == .abandoned }
 }

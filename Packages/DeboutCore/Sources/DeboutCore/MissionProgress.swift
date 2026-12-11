@@ -4,7 +4,7 @@ import Foundation
 /// que via `markValidated(by:)`, appelé par un validateur réel — jamais par l'UI.
 public struct MissionProgress: Codable, Hashable, Sendable {
     public enum Validator: String, Codable, Sendable {
-        case proximitySensor, bodyPose, pedometer, visionFeaturePrint, qrPayload, arithmetic, accelerometer
+        case proximitySensor, bodyPose, pedometer, visionFeaturePrint, qrPayload, arithmetic, accelerometer, barcodePayload, memorySequence
     }
 
     public let mission: MissionConfig
