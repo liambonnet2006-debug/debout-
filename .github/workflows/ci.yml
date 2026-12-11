@@ -3,6 +3,7 @@ name: CI
 on:
   push:
   pull_request:
+  workflow_dispatch:
 
 jobs:
   core-backend-web:
@@ -30,12 +31,56 @@ jobs:
     runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
+      - name: Xcode 26
+        run: |
+          XCODE=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+          [ -n "$XCODE" ] && sudo xcode-select -s "$XCODE"
+          xcodebuild -version
       - name: XcodeGen
         run: brew install xcodegen && xcodegen generate
-      - name: Build
+      - name: Build (simulateur, sans signature)
         run: |
           set -o pipefail
           xcodebuild -project Debout.xcodeproj -scheme Debout -configuration Debug \
-            -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build | xcbeautify || \
-          xcodebuild -project Debout.xcodeproj -scheme Debout -configuration Debug \
-            -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
+            -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build 2>&1 | tee build.log | xcbeautify
+      - name: Erreurs de compilation
+        if: failure()
+        run: |
+          grep -E "error:|warning: .*(MainActor|Sendable)" build.log | sort -u | head -200 || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: build-log, path: build.log, if-no-files-found: ignore }
+
+  ios-archive:
+    name: Archive iOS (Release, appareil réel, non signée)
+    needs: ios-build
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - name: Xcode 26
+        run: |
+          XCODE=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+          [ -n "$XCODE" ] && sudo xcode-select -s "$XCODE"
+      - name: XcodeGen
+        run: brew install xcodegen && xcodegen generate
+      # Vérifie que la configuration Release compile pour un iPhone réel (arm64) et produit
+      # une archive. Elle n'est PAS signée : impossible à installer telle quelle. L'archive
+      # signée pour l'App Store est produite par release.yml (fastlane) avec tes certificats.
+      - name: Archive
+        run: |
+          set -o pipefail
+          xcodebuild -project Debout.xcodeproj -scheme Debout -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath build/Debout.xcarchive \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" archive 2>&1 | tee archive.log | xcbeautify
+          ls build/Debout.xcarchive/Products/Applications
+      - name: Erreurs
+        if: failure()
+        run: |
+          grep -E "error:" archive.log | sort -u | head -200 || true
+      - name: Compression
+        run: cd build && ditto -c -k --keepParent Debout.xcarchive Debout-unsigned.xcarchive.zip
+      - uses: actions/upload-artifact@v4
+        with: { name: Debout-unsigned-xcarchive, path: build/Debout-unsigned.xcarchive.zip, retention-days: 14 }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: archive-log, path: archive.log, if-no-files-found: ignore }

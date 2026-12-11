@@ -4,6 +4,7 @@ import simd
 import DeboutCore
 
 /// Fabrique de maillages low-poly à facettes (normales par face → rendu « flat shading »).
+@MainActor
 enum LowPoly {
     private static var cache: [String: MeshResource] = [:]
 
