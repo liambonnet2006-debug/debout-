@@ -159,3 +159,36 @@ soit en l'installant depuis ton Mac sur leur iPhone.
 - Sign in with Apple.
 - Animations de personnage enrichies (modèles USDZ réalisés dans Blender/Reality Composer).
 - Mode « revanche » et saisons de classement.
+
+## 6. Version 2 : distribution, invitations, fiabilité
+
+### Nouveaux éléments
+
+| Domaine | Où | Rôle |
+|---|---|---|
+| Liens | `DeboutCore/DeepLink.swift`, `AppModel.handle(url:)`, `Features/Invite/*` | Universal Links `https://<domaine>/invite/CODE`, schéma `debout://`, code collé. Le lien est conservé jusqu'à la connexion |
+| Site | `web/` | Page d'invitation (aperçu via RPC anon), `apple-app-site-association`, politique de confidentialité |
+| Versions | `DeboutCore/AppVersion.swift`, table `app_config`, `Features/Update/*` | Mise à jour recommandée (bandeau) ou obligatoire (écran bloquant), interrupteurs de fonctionnalités. Uniquement des données, aucun code |
+| Alarmes | `DeboutCore/AlarmPlanning.swift`, `AlarmService` | Synchronisation **différentielle** par empreintes : une alarme qui sonne n'est jamais annulée. Réveils de défi dans le **fuseau du défi** : règle récurrente si possible, sinon dates fixes. Resynchronisation sur changement de fuseau ou d'horloge et sur changement d'autorisation AlarmKit |
+| Missions | `MissionKind.reliability`, `knownLimitation`, `category`, `MissionConfig.preset` | Mémoire et code-barres ajoutés ; fiabilité affichée ; niveaux de difficulté |
+| Compétition | migration `v2_distribution`, `LiveCompetitionView`, `RoundDetailView` | Voir ci-dessous |
+| Sécurité | migration `hardening`, `SECURITY.md` | Fonctions internes fermées, privilèges par défaut |
+
+### Règles de compétition (serveur = source de vérité)
+
+```
+Sonnerie (AlarmKit) ─► start_round      heure de sonnerie recalculée par le serveur
+                                        (programmation + fuseau, heure d'été) ; ±5 min / 2 h max
+        ─► start_mission                début horodaté par le serveur (une seule fois)
+        ─► report_progress / heartbeat  progression (plafonnée à 99 %) + « vu à » (hors ligne > 90 s)
+        ─► complete_mission_v2          verrou ; durée ≥ min_mission_seconds ; rang = rank_at(clock_timestamp)
+                                        (ex aequo possible) ; XP 20 + 50 (1er) + 15 (< 5 min)
+        ─► abandon_round                classé derrière ceux qui ont terminé, sans XP
+close_round (≥ 2 h ou tous finis)       restants = « failed »
+cancel_competition (créateur)           manches ouvertes annulées, liens révoqués, pas de pénalité
+round_events                            journal horodaté (rejoint, mission, validé, refusé, abandon…)
+```
+
+- **Perte de connexion pendant la mission** : la validation est mise en file d'attente et réessayée. C'est l'heure de réception par le serveur qui compte.
+- **Changement d'heure** : un réveil solo suit l'heure locale (comme l'app Horloge). Un réveil de défi suit l'heure du défi dans son fuseau.
+- **Compatibilité** : les anciennes signatures RPC (`complete_mission`, `start_round(p_alarm_at)`) sont conservées.

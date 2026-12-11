@@ -86,7 +86,9 @@ select pg_temp.act_as('00000000-0000-0000-0000-0000000000e1');
 do $$ begin
   assert public.redeem_invitation((select v from ids where k = 'inv')) = (select v::uuid from ids where k = 'comp');
   assert public.redeem_invitation((select v from ids where k = 'inv')) = (select v::uuid from ids where k = 'comp'), 'idempotent';
-  assert public.are_friends(auth.uid(), '00000000-0000-0000-0000-00000000000a'), 'amitié créée';
+  assert exists (select 1 from public.friendships f where f.status = 'accepted'
+                  and '00000000-0000-0000-0000-00000000000a' in (f.requester_id, f.addressee_id)
+                  and auth.uid() in (f.requester_id, f.addressee_id)), 'amitié créée';
   assert (select count(*) from public.competitions where id = (select v::uuid from ids where k = 'comp')) = 1, 'emma voit le défi';
 end $$;
 reset role;

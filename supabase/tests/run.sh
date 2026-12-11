@@ -18,4 +18,4 @@ psql_() { psql -h "$work" -p 54329 -U postgres -v ON_ERROR_STOP=1 -q "$@"; }
 psql_ -c 'create database debout_test'
 psql_ -d debout_test -f "$here/auth_stub.sql"
 for m in "$here"/../migrations/*.sql; do psql_ -d debout_test -f "$m"; done
-for t in "$here"/scenario_test.sql "$here"/v2_test.sql; do [ -f "$t" ] && psql_ -d debout_test -f "$t"; done
+for t in "$here"/scenario_test.sql "$here"/v2_test.sql "$here"/hardening_test.sql; do [ -f "$t" ] && psql_ -d debout_test -f "$t"; done

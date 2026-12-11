@@ -1,0 +1,41 @@
+# Vérifications automatiques à chaque push / pull request.
+name: CI
+on:
+  push:
+  pull_request:
+
+jobs:
+  core-backend-web:
+    name: Cœur Swift, base de données, site d'invitation (Linux)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: swift-actions/setup-swift@v2
+        with: { swift-version: "6.2" }
+      - name: Tests DeboutCore
+        run: cd Packages/DeboutCore && swift test
+      - name: PostgreSQL
+        run: sudo apt-get update && sudo apt-get install -y postgresql
+      - name: Tests SQL (migrations, compétitions, invitations, durcissement)
+        run: sudo -E supabase/tests/run.sh
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - name: Playwright
+        run: npm install -g playwright@1 && npx playwright install --with-deps chromium
+      - name: Tests de la page d'invitation
+        run: sudo -E env "PATH=$PATH" web/tests/run.sh
+
+  ios-build:
+    name: Compilation de l'app iOS (Xcode 26, simulateur)
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - name: XcodeGen
+        run: brew install xcodegen && xcodegen generate
+      - name: Build
+        run: |
+          set -o pipefail
+          xcodebuild -project Debout.xcodeproj -scheme Debout -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build | xcbeautify || \
+          xcodebuild -project Debout.xcodeproj -scheme Debout -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build

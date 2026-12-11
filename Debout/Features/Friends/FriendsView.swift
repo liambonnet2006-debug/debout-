@@ -306,6 +306,7 @@ struct CompetitionDetailView: View {
 
     var body: some View {
         List {
+            if model.backend.remoteConfig?.isEnabled("invites") ?? true {
             Section {
                 Button { sharing = true } label: {
                     Label("Inviter avec un lien", systemImage: "link")
@@ -313,6 +314,7 @@ struct CompetitionDetailView: View {
                 }
             } footer: {
                 Text("Le lien fonctionne sur WhatsApp, Instagram, Snapchat, Messenger et iMessage. Si ton ami n'a pas l'app, il arrive sur une page qui lui explique comment l'installer.")
+            }
             }
             if let error { Section { ErrorBanner(message: error) } }
             Section("Réglages") {

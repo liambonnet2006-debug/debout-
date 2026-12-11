@@ -1,0 +1,24 @@
+Debout transforme le réveil en compétition entre amis.
+
+Programmez un réveil à la même heure que vos amis. Quand il sonne, chacun doit accomplir une mission pour prouver qu'il est vraiment levé : le premier qui termine gagne la manche.
+
+MISSIONS VÉRIFIÉES PAR L'IPHONE
+• Pompes, squats, marche, secousses : comptés par les capteurs
+• Scanner un QR code ou le code-barres d'un produit rangé dans une autre pièce
+• Faire son lit : photo comparée à votre photo de référence
+• Calcul mental et jeu de mémoire, en trois niveaux de difficulté
+Chaque mission indique honnêtement la fiabilité de sa validation.
+
+DE VRAIS RÉVEILS
+Debout utilise les alarmes système d'iOS : elles sonnent même app fermée, en mode silencieux ou en Concentration.
+
+ENTRE AMIS
+• Invitez vos amis avec un simple lien (WhatsApp, Instagram, Snapchat, Messenger, iMessage)
+• Trois modes : First Wins, Même mission, Défi personnalisé
+• Classement en direct, historique détaillé de chaque manche, statistiques et séries
+• Résultats calculés par le serveur : impossible de tricher sur son heure de réveil
+
+UNIVERS 3D
+Personnalisez votre personnage et votre chambre low-poly, débloquez accessoires et décorations en montant de niveau.
+
+OPTIONNEL : bloquez Instagram, TikTok ou YouTube jusqu'à ce que votre mission soit faite (Temps d'écran).

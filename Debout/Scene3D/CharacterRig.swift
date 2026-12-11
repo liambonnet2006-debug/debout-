@@ -265,11 +265,11 @@ final class CharacterRig {
                 p.armR = [-.deg(150), .deg(-10) + .deg(18) * sin(t * 38)]
                 p.armL = [0, .deg(8)]
                 p.position.x += 0.01 * sin(t * 38)
-            case .math:
+            case .math, .memory:
                 p.armL = [-.deg(55), .deg(-20)]; p.armR = [-.deg(55), .deg(20)]
                 p.headPitch = .deg(18)
                 p.headYaw = .deg(8) * sin(t * 1.3)
-            case .bedPhoto, .objectPhoto, .qrCode:
+            case .bedPhoto, .objectPhoto, .qrCode, .barcode:
                 p.armL = [-.deg(95), .deg(-15)]; p.armR = [-.deg(95), .deg(15)]
                 p.headPitch = .deg(5)
                 p.rotation = .euler(y: facingYaw + .deg(35) * sin(t * 0.8))

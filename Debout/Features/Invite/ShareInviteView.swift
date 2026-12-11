@@ -6,6 +6,8 @@ import DeboutCore
 /// via la feuille de partage iOS.
 struct ShareInviteView: View {
     let competition: Competition
+    /// Vrai juste après la création d'un défi : un premier lien est généré automatiquement.
+    var autoCreate = false
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var invitations: [Invitation] = []
@@ -57,7 +59,10 @@ struct ShareInviteView: View {
             .navigationTitle("Inviter par lien")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("OK") { dismiss() } } }
-            .task { await reload() }
+            .task {
+                await reload()
+                if autoCreate, host != nil, !invitations.contains(where: \.isUsable) { await create() }
+            }
             .refreshable { await reload() }
         }
     }

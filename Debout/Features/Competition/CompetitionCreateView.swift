@@ -17,6 +17,8 @@ struct CompetitionCreateView: View {
     @State private var assigned: [UUID: MissionKind] = [:]
     @State private var error: String?
     @State private var creating = false
+    /// Défi créé : on enchaîne sur le partage du lien d'invitation.
+    @State private var created: Competition?
 
     var body: some View {
         NavigationStack {
@@ -51,9 +53,10 @@ struct CompetitionCreateView: View {
                         Text("Chaque joueur utilisera sa propre référence (photo/QR) ; sans référence, une mission de secours vérifiable est proposée.")
                     }
                 }
-                Section("Inviter des amis") {
+                Section {
                     if model.backend.friends.isEmpty {
-                        Text("Ajoute d'abord des amis avec leur code (onglet Amis).").foregroundStyle(.secondary)
+                        Text("Pas encore d'amis dans Debout ? Pas de souci : un lien d'invitation à envoyer sera créé juste après.")
+                            .foregroundStyle(.secondary)
                     }
                     ForEach(model.backend.friends) { friend in
                         VStack(alignment: .leading, spacing: 8) {
@@ -78,8 +81,12 @@ struct CompetitionCreateView: View {
                             }
                         }
                     }
+                } header: {
+                    Text("Inviter des amis")
+                } footer: {
+                    Text("Après la création, tu obtiens un lien à envoyer sur WhatsApp, Instagram, Snapchat, Messenger ou iMessage.")
                 }
-                if let error { Section { Text(error).foregroundStyle(Theme.danger) } }
+                if let error { Section { ErrorBanner(message: error) } }
             }
             .navigationTitle("Nouveau défi")
             .navigationBarTitleDisplayMode(.inline)
@@ -88,8 +95,11 @@ struct CompetitionCreateView: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button(creating ? "…" : "Créer") { Task { await create() } }
                         .bold()
-                        .disabled(creating || invited.isEmpty || title.trimmingCharacters(in: .whitespaces).isEmpty || !mission.isReady)
+                        .disabled(creating || title.trimmingCharacters(in: .whitespaces).isEmpty || !mission.isReady)
                 }
+            }
+            .sheet(item: $created, onDismiss: { dismiss(); onCreated() }) { competition in
+                ShareInviteView(competition: competition, autoCreate: true)
             }
             .onAppear {
                 if let a = prefill {
@@ -121,8 +131,13 @@ struct CompetitionCreateView: View {
                 await model.ensureAlarm(for: competition, mission: mission)
             }
             if let prefill { await model.delete(prefill) }
-            dismiss()
-            onCreated()
+            Haptics.success()
+            if let competition = model.backend.competitions.first(where: { $0.id == id }), AppConfig.inviteHost != nil {
+                created = competition
+            } else {
+                dismiss()
+                onCreated()
+            }
         } catch {
             self.error = error.localizedDescription
         }

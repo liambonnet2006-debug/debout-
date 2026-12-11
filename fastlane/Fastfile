@@ -1,0 +1,68 @@
+# Publication de Debout. Prérequis : Apple Developer Program payant, app créée dans
+# App Store Connect, clé API App Store Connect (voir docs/DISTRIBUTION.md).
+#
+#   bundle exec fastlane tests     # tests du cœur (DeboutCore) + build de l'app
+#   bundle exec fastlane beta      # build signé → TestFlight
+#   bundle exec fastlane release   # build signé → App Store (soumission à la review)
+default_platform(:ios)
+
+platform :ios do
+  def api_key
+    app_store_connect_api_key(
+      key_id: ENV.fetch("ASC_KEY_ID"),
+      issuer_id: ENV.fetch("ASC_ISSUER_ID"),
+      key_content: ENV.fetch("ASC_KEY_P8_BASE64"),
+      is_key_content_base64: true
+    )
+  end
+
+  def generate_project
+    sh("cd .. && xcodegen generate")
+  end
+
+  # Numéro de build = dernier build TestFlight + 1 (jamais deux fois le même).
+  def bump_build(key)
+    latest = latest_testflight_build_number(api_key: key, initial_build_number: 0)
+    sh("cd .. && tools/bump_version.sh build #{latest + 1}")
+  end
+
+  def build_signed(key)
+    generate_project
+    build_app(
+      project: "Debout.xcodeproj",
+      scheme: "Debout",
+      configuration: "Release",
+      export_method: "app-store",
+      xcargs: "-allowProvisioningUpdates",
+      export_xcargs: "-allowProvisioningUpdates",
+      # La signature automatique d'Xcode crée/renouvelle certificats et profils
+      # avec la clé API (pas besoin de gérer les fichiers .p12 à la main).
+      xcodebuild_formatter: "xcpretty"
+    )
+  end
+
+  lane :tests do
+    sh("cd ../Packages/DeboutCore && swift test")
+    generate_project
+    build_app(project: "Debout.xcodeproj", scheme: "Debout", skip_codesigning: true, skip_archive: true,
+              destination: "generic/platform=iOS Simulator", configuration: "Debug")
+  end
+
+  lane :beta do
+    key = api_key
+    bump_build(key)
+    build_signed(key)
+    upload_to_testflight(api_key: key, skip_waiting_for_build_processing: true,
+                         changelog: ENV.fetch("DEBOUT_CHANGELOG", "Améliorations et corrections."))
+  end
+
+  lane :release do
+    key = api_key
+    bump_build(key)
+    build_signed(key)
+    upload_to_app_store(api_key: key, submit_for_review: true, automatic_release: true,
+                        force: true, skip_screenshots: true, skip_metadata: false,
+                        metadata_path: "./fastlane/metadata", precheck_include_in_app_purchases: false,
+                        submission_information: { add_id_info_uses_idfa: false })
+  end
+end

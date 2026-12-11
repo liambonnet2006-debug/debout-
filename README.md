@@ -1,84 +1,87 @@
 # Debout ☀️ — le réveil compétitif
 
-Application iOS native (Swift/SwiftUI) : programme un réveil avec tes amis, et le premier
-à accomplir sa mission (pompes, squats, marche, QR code, photo du lit…) gagne la manche.
-Chaque joueur a un personnage 3D low-poly dans sa chambre, qui dort, se lève, fait sa
-mission et célèbre sa victoire.
+Application iOS native (Swift/SwiftUI, iOS 26) : programme un réveil avec tes amis. Le premier à accomplir sa mission gagne la manche : pompes, squats, marche, QR code ou code-barres dans une autre pièce, photo du lit fait, calcul, mémoire…
 
-- Architecture, limites d'iOS et prérequis Apple : [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
+Chaque joueur a un personnage 3D low-poly dans sa chambre. Il dort, se lève, fait sa mission et célèbre sa victoire.
 
-## Prérequis
+| Document | Contenu |
+|---|---|
+| [`docs/DISTRIBUTION.md`](docs/DISTRIBUTION.md) | **Installation définitive, App Store, TestFlight, coûts, certificats, démarches Apple, domaine des invitations, publication des mises à jour** |
+| [`docs/TESTING.md`](docs/TESTING.md) | Ce qui a réellement été testé / ce qui reste à tester sur iPhone |
+| [`SECURITY.md`](SECURITY.md) | Audit de sécurité et de confidentialité |
+| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Architecture, règles de compétition, limites d'iOS |
 
-- Un Mac avec **Xcode 26** (ou plus récent) et un **iPhone sous iOS 26+**
-- [XcodeGen](https://github.com/yonaskolb/XcodeGen) : `brew install xcodegen`
-- Un projet [Supabase](https://supabase.com) (gratuit) pour le multijoueur — facultatif en solo
+## Démarrage rapide (développement sur ton iPhone)
 
-## Installation
-
-### 1. Supabase (multijoueur)
-
-1. Crée un projet sur supabase.com.
-2. *SQL Editor* → colle et exécute `supabase/migrations/20261211000000_init.sql`
-   (ou `supabase db push` avec la CLI).
-3. *Authentication → Providers → Email* : pour un usage entre amis, tu peux désactiver
-   « Confirm email » ; sinon chacun confirme son adresse par le lien reçu.
-4. *Project Settings → API* : note l'**URL** (`xxxx.supabase.co`) et la clé **anon public**.
-
-### 2. Configuration du projet
+Prérequis :
+- un Mac avec **Xcode 26** et un **iPhone sous iOS 26** ;
+- `brew install xcodegen` ;
+- un projet [Supabase](https://supabase.com) pour le multijoueur.
 
 ```bash
-cp Config/Secrets.example.xcconfig Config/Secrets.xcconfig
-# édite Config/Secrets.xcconfig :
-#   DEBOUT_BUNDLE_ID  = com.tonnom.debout   (identifiant unique)
-#   DEBOUT_TEAM_ID    = ton Team ID (Xcode → Settings → Accounts)
-#   SUPABASE_HOST     = xxxx.supabase.co     (sans https://)
-#   SUPABASE_ANON_KEY = eyJ...
-xcodegen generate
-open Debout.xcodeproj
+# 1. Backend : exécuter les migrations dans l'ordre (SQL Editor ou « supabase db push »)
+#    supabase/migrations/20261211000000_init.sql
+#    supabase/migrations/20261212000000_v2_distribution.sql
+#    supabase/migrations/20261213000000_hardening.sql
+
+# 2. Configuration
+cp Config/Secrets.example.xcconfig Config/Secrets.xcconfig   # puis remplir (ignoré par git)
+
+# 3. Projet Xcode
+xcodegen generate && open Debout.xcodeproj
 ```
 
-`Secrets.xcconfig` est ignoré par git.
+Dans `Config/Secrets.xcconfig` :
 
-### 3. Lancer sur l'iPhone
+| Clé | Exemple | Remarque |
+|---|---|---|
+| `DEBOUT_BUNDLE_ID` | `fr.tonnom.debout` | **Définitif** une fois publié |
+| `DEBOUT_TEAM_ID` | `ABCDE12345` | developer.apple.com → Membership |
+| `SUPABASE_HOST` | `xxxx.supabase.co` | Sans `https://` |
+| `SUPABASE_ANON_KEY` | `eyJ…` | Clé **anon** uniquement. L'app refuse une clé `service_role` |
+| `DEBOUT_INVITE_DOMAIN` | `debout.app` | Domaine des liens d'invitation |
+| `DEBOUT_APP_STORE_ID` | `6740000000` | Une fois l'app créée dans App Store Connect |
 
-Branche l'iPhone, choisis-le comme destination, ▶︎. Au premier lancement, autorise
-**Alarmes** (indispensable pour un vrai réveil).
+> **Compte Apple gratuit** : l'app expire au bout de 7 jours, et ni Screen Time ni les Universal Links ne sont disponibles. Décommente les deux lignes `DEBOUT_ENTITLEMENTS_*` de `Secrets.example.xcconfig`. Pour une installation **définitive**, suis `docs/DISTRIBUTION.md` (Apple Developer Program + App Store).
 
-### Compte Apple gratuit ?
+## Site des invitations
 
-Le verrouillage d'apps (Family Controls) exige un compte développeur payant. Avec un
-compte gratuit :
-1. dans `project.yml`, supprime la ligne `- target: DeboutMonitor` des dépendances de `Debout`
-   et toute la cible `DeboutMonitor` ;
-2. dans `Debout/Debout.entitlements`, supprime la clé `com.apple.developer.family-controls` ;
-3. `xcodegen generate`. L'option « Verrouiller des apps » affichera alors qu'elle est indisponible.
+`web/` contient le site statique qui sert :
+- les pages `https://<domaine>/invite/CODE`, pour les amis qui n'ont pas encore l'app ;
+- le fichier `apple-app-site-association`, pour les Universal Links ;
+- la politique de confidentialité.
+
+Il est déployable sur Netlify (`netlify.toml`) avec les variables décrites dans `docs/DISTRIBUTION.md`, étape D.
+
+```bash
+DEBOUT_TEAM_ID=… DEBOUT_BUNDLE_ID=… SUPABASE_HOST=… SUPABASE_ANON_KEY=… node web/build.mjs   # → web/dist
+```
 
 ## Tests
 
 ```bash
-# Cœur métier (planification, compteurs, règles, XP, séries…)
-cd Packages/DeboutCore && swift test
-
-# Backend : migration + scénario complet à 3 joueurs dans un Postgres jetable
-supabase/tests/run.sh        # nécessite PostgreSQL (initdb, pg_ctl, psql)
+cd Packages/DeboutCore && swift test   # cœur métier : 54 tests
+supabase/tests/run.sh                  # migrations + scénarios multi-joueurs + durcissement (PostgreSQL ≥ 14)
+web/tests/run.sh                       # page d'invitation dans Chromium + vraie fonction SQL (Playwright)
 ```
+
+Le workflow GitHub `CI` lance ces trois suites et **compile l'app iOS** sur un Mac GitHub à chaque push.
+
+## Publier une mise à jour
+
+```bash
+tools/bump_version.sh patch && git commit -am "1.0.1" && git tag v1.0.1 && git push --tags
+```
+
+Ces commandes déclenchent un build TestFlight automatique ; la soumission à l'App Store se lance via le workflow `Release`. Détails : `docs/DISTRIBUTION.md`, section 5.
 
 ## Utilisation au quotidien
 
-1. **Réveils** → `+` : heure, jours, sonnerie, mission. Pour les missions photo/QR, prépare
-   la référence (photo du lit fait, QR imprimé collé dans la cuisine). « Tester la mission »
-   permet de vérifier que tout fonctionne avant le lendemain.
-2. **Amis** → crée ton compte, partage ton code ami, ajoute celui de tes amis.
-3. **Défier** → choisis le mode (First Wins, Même mission, Défi perso), l'heure et les amis.
-   Chacun reçoit l'invitation ; en l'acceptant, le réveil se crée sur son téléphone.
-4. Le matin : touche **Mission** sur l'alarme (ou ouvre Debout). L'écran de compétition
-   montre en direct qui dort, qui est en mission, et le classement.
-
-## Ce qui est vérifié / ce qui ne l'est pas
-
-- ✅ Backend SQL : migration et scénario de bout en bout exécutés sur PostgreSQL 16
-  (RLS, amis, invitations, manche, rang atomique, XP, clôture, accès anonyme refusé).
-- ✅ `DeboutCore` : suite XCTest écrite (à lancer avec `swift test` sur ton Mac).
-- ⚠️ L'app iOS n'a pas encore été compilée : elle a été écrite hors d'un Mac. Les API
-  récentes (AlarmKit, RealityKit iOS 18+) peuvent demander de petits ajustements à la
-  première compilation dans Xcode.
+1. **Réveils** → `+` :
+   - choisis l'heure, les jours, la sonnerie et la mission (classées en *Physique*, *Réflexion* et *Se déplacer*, avec leur fiabilité affichée) ;
+   - « Tester la mission » permet de vérifier la veille que tout fonctionne.
+2. **Amis** → **Créer un défi** : un lien d'invitation est généré automatiquement. Envoie-le sur WhatsApp, Instagram, Snapchat, Messenger ou iMessage.
+3. Le matin, touche **Mission** sur l'alarme (ou ouvre Debout). L'écran en direct montre :
+   - qui dort, qui est en mission, qui est hors ligne ;
+   - le classement, calculé par le serveur.
+4. **Historique** : chaque manche garde son classement et un journal horodaté par le serveur.

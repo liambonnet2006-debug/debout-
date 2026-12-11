@@ -1,0 +1,3 @@
+# Valeurs lues dans l'environnement (jamais committées).
+app_identifier(ENV.fetch("DEBOUT_BUNDLE_ID", "com.example.debout"))
+team_id(ENV["DEBOUT_TEAM_ID"])

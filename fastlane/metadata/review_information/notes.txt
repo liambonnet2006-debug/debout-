@@ -1,0 +1,13 @@
+Debout est un réveil compétitif entre amis.
+
+COMPTE DE DÉMONSTRATION : voir les champs « Utilisateur / Mot de passe » ci-dessus. Le compte est déjà ami avec un second compte de test et membre d'un défi.
+
+POUR TESTER RAPIDEMENT
+1. Onglet Réveils > + > choisir la mission « Calcul mental » > « Tester la mission » : la mission s'ouvre sans attendre d'alarme.
+2. Onglet Amis > Défis : ouvrir le défi de démonstration, « Inviter avec un lien » génère un lien https://debout.app/invite/XXXXXXXXXX.
+
+ALARMES : l'app utilise AlarmKit (iOS 26) avec la clé NSAlarmKitUsageDescription. Le bouton « Mission » de l'alarme ouvre l'app via une App Intent.
+
+TEMPS D'ÉCRAN : la fonctionnalité de blocage d'apps utilise Family Controls (autorisation individuelle) avec l'entitlement com.apple.developer.family-controls accordé à l'équipe. Elle est optionnelle et désactivée par défaut.
+
+CAMÉRA / MOUVEMENTS : utilisés uniquement pendant une mission ; aucune image n'est envoyée au serveur.

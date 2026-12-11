@@ -1,0 +1,52 @@
+# Publication : pousser un tag « v1.2.0 » envoie un build signé sur TestFlight,
+# puis « Run workflow » avec lane=release soumet à l'App Store.
+# Secrets GitHub requis : ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8_BASE64, DEBOUT_TEAM_ID,
+# DEBOUT_BUNDLE_ID, SUPABASE_HOST, SUPABASE_ANON_KEY, DEBOUT_INVITE_DOMAIN, DEBOUT_APP_STORE_ID.
+name: Release
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      lane:
+        description: "beta (TestFlight) ou release (App Store)"
+        default: beta
+        required: true
+
+jobs:
+  ship:
+    runs-on: macos-26
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - name: Secrets.xcconfig (jamais commité)
+        env:
+          DEBOUT_TEAM_ID: ${{ secrets.DEBOUT_TEAM_ID }}
+          DEBOUT_BUNDLE_ID: ${{ secrets.DEBOUT_BUNDLE_ID }}
+          SUPABASE_HOST: ${{ secrets.SUPABASE_HOST }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          DEBOUT_INVITE_DOMAIN: ${{ secrets.DEBOUT_INVITE_DOMAIN }}
+          DEBOUT_APP_STORE_ID: ${{ secrets.DEBOUT_APP_STORE_ID }}
+        run: |
+          {
+            echo "DEBOUT_TEAM_ID = $DEBOUT_TEAM_ID"
+            echo "DEBOUT_BUNDLE_ID = $DEBOUT_BUNDLE_ID"
+            echo "SUPABASE_HOST = $SUPABASE_HOST"
+            echo "SUPABASE_ANON_KEY = $SUPABASE_ANON_KEY"
+            echo "DEBOUT_INVITE_DOMAIN = $DEBOUT_INVITE_DOMAIN"
+            echo "DEBOUT_APP_STORE_ID = $DEBOUT_APP_STORE_ID"
+          } > Config/Secrets.xcconfig
+      - name: Version du tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: sed -i '' "s/^MARKETING_VERSION = .*/MARKETING_VERSION = ${GITHUB_REF_NAME#v}/" Config/Version.xcconfig
+      - run: brew install xcodegen
+      - uses: ruby/setup-ruby@v1
+        with: { ruby-version: "3.3", bundler-cache: true }
+      - name: fastlane
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 }}
+          DEBOUT_TEAM_ID: ${{ secrets.DEBOUT_TEAM_ID }}
+          DEBOUT_BUNDLE_ID: ${{ secrets.DEBOUT_BUNDLE_ID }}
+        run: bundle exec fastlane ${{ github.event.inputs.lane || 'beta' }}
