@@ -18,7 +18,7 @@ jobs:
     runs-on: macos-26
     environment: production
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Secrets.xcconfig (jamais commité)
         env:
           DEBOUT_TEAM_ID: ${{ secrets.DEBOUT_TEAM_ID }}
@@ -55,6 +55,6 @@ jobs:
           DEBOUT_BUNDLE_ID: ${{ secrets.DEBOUT_BUNDLE_ID }}
         run: bundle exec fastlane ${{ github.event.inputs.lane || 'beta' }}
       # L'.ipa signée (identique à celle envoyée à Apple) reste téléchargeable 30 jours.
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         if: success()
         with: { name: Debout-ipa, path: build/Debout.ipa, retention-days: 30, if-no-files-found: warn }

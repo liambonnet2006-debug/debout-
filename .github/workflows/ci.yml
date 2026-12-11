@@ -14,7 +14,7 @@ jobs:
     name: Cœur Swift, base de données, site d'invitation (Linux)
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: swift-actions/setup-swift@v2
         with: { swift-version: "6.2" }
       - name: Tests DeboutCore
@@ -23,7 +23,7 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y postgresql
       - name: Tests SQL (migrations, compétitions, invitations, durcissement)
         run: sudo -E supabase/tests/run.sh
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with: { node-version: "22" }
       - name: Playwright
         run: npm install -g playwright@1 && npx playwright install --with-deps chromium
@@ -36,7 +36,7 @@ jobs:
     runs-on: macos-26
     permissions: { contents: write }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Xcode 26
         run: |
           XCODE=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
@@ -59,14 +59,14 @@ jobs:
         env: { LOG: build.log, JOB: build }
         run: |
           [ -f "$LOG" ] || exit 0
-          mkdir -p /tmp/ci-logs && cd /tmp/ci-logs
+          rm -rf "/tmp/ci-logs-$JOB" && mkdir -p "/tmp/ci-logs-$JOB" && cd "/tmp/ci-logs-$JOB"
           git init -q && git checkout -q -b ci-logs
           { echo "commit: $GITHUB_SHA"; echo "job: $JOB"; echo "status: ${{ job.status }}"; echo; \
             grep -E "error:|error \[|Error:|fatal|warning: .*(deprecated|MainActor|Sendable)" "$GITHUB_WORKSPACE/$LOG" | sort -u | head -400; } > "$JOB-errors.txt"
           tail -c 300000 "$GITHUB_WORKSPACE/$LOG" > "$JOB-tail.log"
           git add . && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "logs $JOB $GITHUB_SHA"
           git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci-logs:ci-logs-$JOB
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         if: always()
         with: { name: build-log, path: build.log, if-no-files-found: ignore }
       # Vérifie que la configuration Release compile pour un iPhone réel (arm64) et produit
@@ -97,7 +97,7 @@ jobs:
           done
       - name: Compression
         run: cd build && ditto -c -k --keepParent Debout.xcarchive Debout-unsigned.xcarchive.zip
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         with: { name: Debout-unsigned-xcarchive, path: build/Debout-unsigned.xcarchive.zip, retention-days: 14 }
       # Publie le journal d'erreurs dans la branche ci-logs (lisible sans jeton, via git).
       - name: Publier le journal (branche ci-logs)
@@ -105,13 +105,13 @@ jobs:
         env: { LOG: archive.log, JOB: archive }
         run: |
           [ -f "$LOG" ] || exit 0
-          mkdir -p /tmp/ci-logs && cd /tmp/ci-logs
+          rm -rf "/tmp/ci-logs-$JOB" && mkdir -p "/tmp/ci-logs-$JOB" && cd "/tmp/ci-logs-$JOB"
           git init -q && git checkout -q -b ci-logs
           { echo "commit: $GITHUB_SHA"; echo "job: $JOB"; echo "status: ${{ job.status }}"; echo; \
             grep -E "error:|error \[|Error:|fatal|warning: .*(deprecated|MainActor|Sendable)" "$GITHUB_WORKSPACE/$LOG" | sort -u | head -400; } > "$JOB-errors.txt"
           tail -c 300000 "$GITHUB_WORKSPACE/$LOG" > "$JOB-tail.log"
           git add . && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "logs $JOB $GITHUB_SHA"
           git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci-logs:ci-logs-$JOB
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         if: always()
         with: { name: archive-log, path: archive.log, if-no-files-found: ignore }
