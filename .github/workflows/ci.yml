@@ -31,7 +31,8 @@ jobs:
         run: sudo -E env "PATH=$PATH" web/tests/run.sh
 
   ios-build:
-    name: Compilation de l'app iOS (Xcode 26, simulateur)
+    name: Compilation et archive de l'app iOS (Xcode 26)
+    timeout-minutes: 60
     runs-on: macos-26
     permissions: { contents: write }
     steps:
@@ -68,20 +69,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: build-log, path: build.log, if-no-files-found: ignore }
-
-  ios-archive:
-    name: Archive iOS (Release, appareil réel, non signée)
-    needs: ios-build
-    runs-on: macos-26
-    permissions: { contents: write }
-    steps:
-      - uses: actions/checkout@v4
-      - name: Xcode 26
-        run: |
-          XCODE=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
-          [ -n "$XCODE" ] && sudo xcode-select -s "$XCODE"
-      - name: XcodeGen
-        run: brew install xcodegen && xcodegen generate
       # Vérifie que la configuration Release compile pour un iPhone réel (arm64) et produit
       # une archive. Elle n'est PAS signée : impossible à installer telle quelle. L'archive
       # signée pour l'App Store est produite par release.yml (fastlane) avec tes certificats.
