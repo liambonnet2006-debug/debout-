@@ -80,7 +80,10 @@ end $$;
 
 create temp table ids (k text primary key, v uuid);
 grant all on ids to authenticated;
-insert into ids select 'comp', public.create_competition('Les lève-tôt', 'custom', 7, 0, array[1,2,3,4,5], '{"kind":"math","target":3}',
+-- Réveil programmé « maintenant » (heure de Paris) pour pouvoir jouer la manche pendant le test.
+insert into ids select 'comp', public.create_competition('Les lève-tôt', 'custom',
+  extract(hour from now() at time zone 'Europe/Paris')::int, extract(minute from now() at time zone 'Europe/Paris')::int,
+  array[1,2,3,4,5,6,7], '{"kind":"math","target":3}',
   'Europe/Paris', array['00000000-0000-0000-0000-00000000000b','00000000-0000-0000-0000-00000000000c']::uuid[],
   '{"00000000-0000-0000-0000-00000000000b": {"kind":"pushups","target":20}}');
 
@@ -94,10 +97,7 @@ do $$ begin assert (select count(*) from public.competitions) = 0, 'refus = plus
 
 -- ===== Manche =====
 select pg_temp.act_as('00000000-0000-0000-0000-00000000000a');
-do $$ begin
-  begin perform public.start_round((select v from ids where k = 'comp'), now() + interval '1 hour'); assert false;
-  exception when raise_exception then assert sqlerrm = 'round_not_started'; end;
-end $$;
+-- L'heure envoyée par le client est ignorée : le serveur calcule la sonnerie.
 insert into ids select 'round', public.start_round((select v from ids where k = 'comp'), now() - interval '1 minute');
 
 select pg_temp.act_as('00000000-0000-0000-0000-00000000000b');
@@ -113,6 +113,24 @@ do $$ begin
   assert (select progress from public.round_results where user_id = auth.uid()) = 0.5;
   assert (select status from public.round_results where user_id = auth.uid()) = 'in_progress';
 end $$;
+
+-- Bob a commencé sa mission il y a 5 min (simulé) ; Alice tente de tricher.
+reset role;
+update public.round_results set mission_started_at = now() - interval '5 minutes'
+ where user_id = '00000000-0000-0000-0000-00000000000b';
+set role authenticated;
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000a');
+select public.start_mission((select v from ids where k = 'round'), '{"kind":"pushups","target":30}');
+do $$ begin
+  begin perform public.complete_mission((select v from ids where k = 'round')); assert false, '30 pompes en 0 s refusées';
+  exception when raise_exception then assert sqlerrm = 'implausible_completion'; end;
+  assert (select status from public.round_results where user_id = auth.uid()) = 'in_progress';
+end $$;
+reset role;
+update public.round_results set mission_started_at = now() - interval '2 minutes'
+ where user_id = '00000000-0000-0000-0000-00000000000a';
+set role authenticated;
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000b');
 
 -- Bob termine premier
 do $$ begin assert public.complete_mission((select v from ids where k = 'round')) = 1, 'bob rang 1'; end $$;

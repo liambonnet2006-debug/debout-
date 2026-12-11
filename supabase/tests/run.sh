@@ -17,5 +17,5 @@ run "$PGCTL -D '$work/data' -o '-k $work -p 54329 -c listen_addresses=' -l '$wor
 psql_() { psql -h "$work" -p 54329 -U postgres -v ON_ERROR_STOP=1 -q "$@"; }
 psql_ -c 'create database debout_test'
 psql_ -d debout_test -f "$here/auth_stub.sql"
-psql_ -d debout_test -f "$here/../migrations/20261211000000_init.sql"
-psql_ -d debout_test -f "$here/scenario_test.sql"
+for m in "$here"/../migrations/*.sql; do psql_ -d debout_test -f "$m"; done
+for t in "$here"/scenario_test.sql "$here"/v2_test.sql; do [ -f "$t" ] && psql_ -d debout_test -f "$t"; done
