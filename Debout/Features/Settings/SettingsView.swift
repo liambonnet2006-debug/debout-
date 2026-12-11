@@ -81,7 +81,7 @@ struct SettingsView: View {
             Section("Application") {
                 LabeledContent("Version", value: "\(AppConfig.appVersion) (\(AppConfig.buildNumber))")
                 if case .recommended(let latest) = model.updatePolicy, let url = model.updateURL {
-                    Link("Installer la version \(latest)", destination: url)
+                    Link("Installer la version \(latest.description)", destination: url)
                 }
                 if let url = AppConfig.privacyPolicyURL {
                     Link("Politique de confidentialité", destination: url)

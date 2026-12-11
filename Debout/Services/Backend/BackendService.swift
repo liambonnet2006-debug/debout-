@@ -57,6 +57,7 @@ final class BackendService {
     }
 
     /// Exécute un appel et traduit les erreurs SQL en messages lisibles.
+    @discardableResult
     private func call<T>(_ work: () async throws -> T) async throws -> T {
         do { return try await work() } catch let error as PostgrestError {
             throw BackendError.server(error.message)
@@ -370,10 +371,18 @@ final class BackendService {
             guard let client else { continuation.finish(); return }
             let channel = client.channel("round-\(roundID.uuidString)")
             let changes = channel.postgresChange(AnyAction.self, schema: "public", table: "round_results",
-                                                 filter: "round_id=eq.\(roundID.uuidString)")
+                                                 filter: .eq("round_id", value: roundID.uuidString))
             let task = Task {
-                await channel.subscribe()
+                do {
+                    try await channel.subscribeWithError()
+                } catch {
+                    // Abonnement impossible (hors ligne…) : l'écran retombe sur le rafraîchissement
+                    // périodique ; on termine le flux plutôt que d'attendre des événements fantômes.
+                    continuation.finish()
+                    return
+                }
                 for await _ in changes { continuation.yield(()) }
+                continuation.finish()
             }
             continuation.onTermination = { _ in
                 task.cancel()

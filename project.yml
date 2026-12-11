@@ -52,6 +52,7 @@ targets:
           - CFBundleURLName: $(DEBOUT_BUNDLE_ID)
             CFBundleURLSchemes: [debout]
         UILaunchScreen: {}
+        UIRequiresFullScreen: true
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false

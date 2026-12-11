@@ -39,7 +39,7 @@ struct UpdateBanner: View {
         if !dismissed {
             HStack(spacing: 10) {
                 Image(systemName: "sparkles").foregroundStyle(Theme.sunrise)
-                Text("Debout \(latest) est disponible").font(Theme.rounded(14, .bold))
+                Text("Debout \(latest.description) est disponible").font(Theme.rounded(14, .bold))
                 Spacer()
                 if let url { Link("Installer", destination: url).font(Theme.rounded(14, .heavy)) }
                 Button { withAnimation { dismissed = true } } label: { Image(systemName: "xmark") }
