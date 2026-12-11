@@ -57,6 +57,10 @@ enum AppConfig {
         inviteHost.flatMap { URL(string: "https://\($0)/privacy") }
     }
 
+    /// Verrouillage d'apps (Screen Time) inclus dans cette build : dépend de la variante de
+    /// signature (l'entitlement Family Controls n'est présent que dans la variante « Full »).
+    static var isScreenTimeAvailable: Bool { value("DeboutScreenTimeEnabled") == "YES" }
+
     static var appGroupID: String? { value("DeboutAppGroup") }
 
     /// Conteneur partagé avec l'extension (ou Application Support si l'App Group manque).

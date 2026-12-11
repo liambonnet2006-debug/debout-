@@ -6,3 +6,8 @@ DerivedData/
 .swiftpm/
 Config/Secrets.xcconfig
 web/dist/
+
+# Sorties de build (fastlane, archives)
+/build/
+*.ipa
+*.xcarchive

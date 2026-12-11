@@ -204,7 +204,7 @@ final class AppModel {
 
     func resync() async {
         await alarmService.sync(store.alarms)
-        appLock.sync(store.alarms, maxMinutes: store.settings.appLockMaxMinutes)
+        if AppConfig.isScreenTimeAvailable { appLock.sync(store.alarms, maxMinutes: store.settings.appLockMaxMinutes) }
     }
 
     var nextAlarm: (alarm: WakeAlarm, date: Date)? {
@@ -258,7 +258,7 @@ final class AppModel {
             store.upsert(WakeRecord(id: s.recordID, alarmID: alarm.id, alarmAt: fireDate, wokeAt: Date(), mission: mission,
                                     competitionTitle: title))
         }
-        if alarm.locksApps { appLock.lockNow() }
+        if alarm.locksApps, AppConfig.isScreenTimeAvailable { appLock.lockNow() }
         session = s
         lastReported = (0, .distantPast)
 

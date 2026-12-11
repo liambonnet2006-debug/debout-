@@ -29,20 +29,22 @@ struct SettingsView: View {
                 }
             } header: { Text("Fiabilité du réveil") }
 
-            Section {
-                if model.appLock.isAuthorized {
-                    Button { showAppPicker = true } label: { LabeledContent("Apps à verrouiller", value: model.appLock.selectionSummary) }
-                    Stepper("Déblocage auto après \(store.settings.appLockMaxMinutes) min",
-                            value: $store.settings.appLockMaxMinutes, in: 15...240, step: 15)
-                    if model.appLock.isLocked {
-                        Text("Verrouillage actif en ce moment.").foregroundStyle(Theme.danger)
+            if AppConfig.isScreenTimeAvailable {
+                Section {
+                    if model.appLock.isAuthorized {
+                        Button { showAppPicker = true } label: { LabeledContent("Apps à verrouiller", value: model.appLock.selectionSummary) }
+                        Stepper("Déblocage auto après \(store.settings.appLockMaxMinutes) min",
+                                value: $store.settings.appLockMaxMinutes, in: 15...240, step: 15)
+                        if model.appLock.isLocked {
+                            Text("Verrouillage actif en ce moment.").foregroundStyle(Theme.danger)
+                        }
+                    } else {
+                        Button("Activer Screen Time") { Task { await model.appLock.requestAuthorization() } }
                     }
-                } else {
-                    Button("Activer Screen Time") { Task { await model.appLock.requestAuthorization() } }
+                    if let e = model.appLock.lastError { Text(e).font(.footnote).foregroundStyle(Theme.danger) }
+                } header: { Text("Verrouillage d'apps") } footer: {
+                    Text("Debout ne voit jamais quelles apps tu choisis : iOS ne lui transmet que des jetons anonymes.")
                 }
-                if let e = model.appLock.lastError { Text(e).font(.footnote).foregroundStyle(Theme.danger) }
-            } header: { Text("Verrouillage d'apps") } footer: {
-                Text("Debout ne voit jamais quelles apps tu choisis : iOS ne lui transmet que des jetons anonymes.")
             }
 
             Section {

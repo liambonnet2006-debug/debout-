@@ -65,6 +65,7 @@ targets:
         DeboutAppGroup: $(DEBOUT_APP_GROUP)
         DeboutInviteDomain: $(DEBOUT_INVITE_DOMAIN)
         DeboutAppStoreID: $(DEBOUT_APP_STORE_ID)
+        DeboutScreenTimeEnabled: $(DEBOUT_SCREEN_TIME)
   DeboutMonitor:
     type: app-extension
     platform: iOS

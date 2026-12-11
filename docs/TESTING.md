@@ -1,6 +1,6 @@
 # Ce qui a été testé, et ce qui reste à tester sur un vrai iPhone
 
-**Contexte honnête :** le développement a eu lieu dans un conteneur Linux, sans Mac, sans Xcode et sans iPhone. Tout ce qui dépend d'iOS (SwiftUI, AlarmKit, RealityKit, caméra, capteurs, signature) **n'a pas pu être compilé ni exécuté**. Le reste a été réellement exécuté.
+**Contexte honnête :** le développement a eu lieu dans un conteneur Linux, sans Mac et sans iPhone. L'app iOS est **compilée** à chaque push sur un Mac GitHub (Xcode 26, SDK iOS 26.5), mais elle n'a **jamais été exécutée** : ni sur simulateur, ni sur iPhone. Tout ce qui se passe à l'exécution (AlarmKit, RealityKit, caméra, capteurs, liens, signature) reste à tester.
 
 ## ✅ Réellement exécuté (et reproductible)
 
@@ -9,7 +9,8 @@
 | `cd Packages/DeboutCore && swift test` | 54 tests XCTest du cœur métier (Swift 6.2.3, Linux) | ✅ 54/54 |
 | `supabase/tests/run.sh` | Toutes les migrations sur PostgreSQL 16 vierge + 3 scénarios | ✅ tous passés |
 | `web/tests/run.sh` | Site d'invitation construit, servi, ouvert dans Chromium (iPhone 15 émulé), avec la **vraie fonction SQL** derrière | ✅ 11/11 |
-| `swiftc -parse` sur les 38 fichiers Swift de l’app | Syntaxe uniquement (pas les types) | ✅ |
+| CI GitHub `macos-26` : `xcodebuild build` (Debug, simulateur) | Compilation complète de l'app + extension + Supabase : types, API AlarmKit / RealityKit / FamilyControls / AppIntents | ✅ sans erreur ni avertissement dans le code de Debout |
+| CI GitHub `macos-26` : `xcodebuild archive` (Release, `generic/platform=iOS`, arm64) | Archive pour iPhone réel, **non signée** ; Info.plist (AlarmKit, schéma `debout`, version), extension `DeboutMonitor.appex`, `PrivacyInfo.xcprivacy`, résolution des 3 variantes d'entitlements | ✅ |
 
 Les tests ont été validés par sabotage : une assertion volontairement fausse fait bien échouer la suite.
 
@@ -46,13 +47,8 @@ Les tests ont été validés par sabotage : une assertion volontairement fausse 
 
 ## ❌ Non testé : à faire sur ton Mac et ton iPhone
 
-### 1. Compilation (avant tout le reste)
-`xcodegen generate`, puis compiler dans Xcode 26. **Attends-toi à quelques erreurs de compilation** : environ 6 600 lignes de Swift iOS ont été écrites sans compilateur iOS. Points les plus probables :
-- noms exacts d'API AlarmKit (`authorizationUpdates`, `Alarm.Schedule.fixed`) ;
-- inférences de type dans de grosses vues SwiftUI ;
-- `PasteButton`.
-
-Le workflow GitHub `CI` (job « Compilation de l'app iOS ») compile sur un Mac GitHub à chaque push : c'est le moyen le plus rapide d'obtenir la liste des erreurs.
+### 1. Signature (avant tout le reste)
+La compilation et l'archive sont vérifiées, mais **pas la signature** : elle demande ton compte Apple. Premier test : Xcode → *Run* sur ton iPhone (variante `Full`), puis le workflow `Release` (variante `NoScreenTime`) vers TestFlight.
 
 ### 2. Alarmes (le plus important)
 | # | Scénario | Attendu |

@@ -44,7 +44,9 @@ struct OnboardingView: View {
                           "Pour sonner comme l'app Horloge : app fermée, mode silencieux ou Concentration.")
             permissionRow("camera.fill", "Caméra (plus tard)", "Demandée seulement si tu choisis une mission photo, QR ou squats.")
             permissionRow("figure.walk", "Mouvements (plus tard)", "Demandé pour les missions de marche et de secousse.")
-            permissionRow("lock.fill", "Screen Time (optionnel)", "Pour bloquer Instagram, TikTok, YouTube… jusqu'à ta mission.")
+            if AppConfig.isScreenTimeAvailable {
+                permissionRow("lock.fill", "Screen Time (optionnel)", "Pour bloquer Instagram, TikTok, YouTube… jusqu'à ta mission.")
+            }
             Spacer()
             Button("Autoriser les alarmes") {
                 Task {

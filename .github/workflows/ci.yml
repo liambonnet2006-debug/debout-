@@ -96,6 +96,18 @@ jobs:
         if: failure()
         run: |
           grep -E "error:" archive.log | sort -u | head -200 || true
+      - name: Vérification de l'archive (Info.plist, extension, variantes de signature)
+        run: |
+          APP=build/Debout.xcarchive/Products/Applications/Debout.app
+          plutil -p "$APP/Info.plist" | grep -E "NSAlarmKitUsageDescription|CFBundleURLSchemes|debout|DeboutScreenTimeEnabled|CFBundleShortVersionString|CFBundleVersion|MinimumOSVersion"
+          test "$(plutil -extract DeboutScreenTimeEnabled raw "$APP/Info.plist")" = YES
+          test -n "$(plutil -extract NSAlarmKitUsageDescription raw "$APP/Info.plist")"
+          test -d "$APP/PlugIns/DeboutMonitor.appex"
+          test -f "$APP/PrivacyInfo.xcprivacy"
+          for v in Full NoScreenTime Free; do
+            E=$(xcodebuild -project Debout.xcodeproj -target Debout -configuration Release -showBuildSettings DEBOUT_SIGNING_VARIANT=$v 2>/dev/null | awk -F' = ' '/ CODE_SIGN_ENTITLEMENTS /{print $2}')
+            echo "$v -> $E"; test -f "$E"
+          done
       - name: Compression
         run: cd build && ditto -c -k --keepParent Debout.xcarchive Debout-unsigned.xcarchive.zip
       - uses: actions/upload-artifact@v4

@@ -4,6 +4,9 @@
 #   bundle exec fastlane tests     # tests du cœur (DeboutCore) + build de l'app
 #   bundle exec fastlane beta      # build signé → TestFlight
 #   bundle exec fastlane release   # build signé → App Store (soumission à la review)
+require "base64"
+require "tmpdir"
+
 default_platform(:ios)
 
 platform :ios do
@@ -26,18 +29,31 @@ platform :ios do
     sh("cd .. && tools/bump_version.sh build #{latest + 1}")
   end
 
+  # Fichier .p8 temporaire : xcodebuild s'authentifie auprès d'Apple avec la clé API
+  # (aucun compte Xcode n'est connecté sur un Mac d'intégration continue).
+  def key_file
+    path = File.join(Dir.tmpdir, "AuthKey_#{ENV.fetch('ASC_KEY_ID')}.p8")
+    File.write(path, Base64.decode64(ENV.fetch("ASC_KEY_P8_BASE64")))
+    File.chmod(0o600, path)
+    path
+  end
+
   def build_signed(key)
     generate_project
+    # Signature automatique « gérée dans le cloud » : Xcode crée ou renouvelle le certificat
+    # Apple Distribution et les profils via la clé API (rôle Admin requis), sans .p12 à gérer.
+    auth = "-allowProvisioningUpdates -authenticationKeyPath #{key_file} " \
+           "-authenticationKeyID #{ENV.fetch('ASC_KEY_ID')} -authenticationKeyIssuerID #{ENV.fetch('ASC_ISSUER_ID')}"
     build_app(
       project: "Debout.xcodeproj",
       scheme: "Debout",
       configuration: "Release",
       export_method: "app-store",
-      xcargs: "-allowProvisioningUpdates",
-      export_xcargs: "-allowProvisioningUpdates",
-      # La signature automatique d'Xcode crée/renouvelle certificats et profils
-      # avec la clé API (pas besoin de gérer les fichiers .p12 à la main).
-      xcodebuild_formatter: "xcpretty"
+      export_team_id: ENV["DEBOUT_TEAM_ID"],
+      xcargs: auth,
+      export_xcargs: auth,
+      output_directory: "build",
+      output_name: "Debout.ipa"
     )
   end
 

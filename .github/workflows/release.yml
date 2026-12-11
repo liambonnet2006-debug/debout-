@@ -27,6 +27,9 @@ jobs:
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
           DEBOUT_INVITE_DOMAIN: ${{ secrets.DEBOUT_INVITE_DOMAIN }}
           DEBOUT_APP_STORE_ID: ${{ secrets.DEBOUT_APP_STORE_ID }}
+          # Variable de dépôt (Settings → Variables) : NoScreenTime tant qu'Apple n'a pas accordé
+          # « Family Controls (Distribution) », puis Full.
+          DEBOUT_SIGNING_VARIANT: ${{ vars.DEBOUT_SIGNING_VARIANT || 'NoScreenTime' }}
         run: |
           {
             echo "DEBOUT_TEAM_ID = $DEBOUT_TEAM_ID"
@@ -35,6 +38,7 @@ jobs:
             echo "SUPABASE_ANON_KEY = $SUPABASE_ANON_KEY"
             echo "DEBOUT_INVITE_DOMAIN = $DEBOUT_INVITE_DOMAIN"
             echo "DEBOUT_APP_STORE_ID = $DEBOUT_APP_STORE_ID"
+            echo "DEBOUT_SIGNING_VARIANT = $DEBOUT_SIGNING_VARIANT"
           } > Config/Secrets.xcconfig
       - name: Version du tag
         if: startsWith(github.ref, 'refs/tags/v')
@@ -50,3 +54,7 @@ jobs:
           DEBOUT_TEAM_ID: ${{ secrets.DEBOUT_TEAM_ID }}
           DEBOUT_BUNDLE_ID: ${{ secrets.DEBOUT_BUNDLE_ID }}
         run: bundle exec fastlane ${{ github.event.inputs.lane || 'beta' }}
+      # L'.ipa signée (identique à celle envoyée à Apple) reste téléchargeable 30 jours.
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with: { name: Debout-ipa, path: build/Debout.ipa, retention-days: 30, if-no-files-found: warn }

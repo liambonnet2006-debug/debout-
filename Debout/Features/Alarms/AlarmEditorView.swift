@@ -56,7 +56,7 @@ struct AlarmEditorView: View {
                 } header: { Text("Mission") } footer: {
                     if !alarm.mission.isReady { Text("Configure une référence pour cette mission avant d'enregistrer.") }
                 }
-                appLockSection
+                if AppConfig.isScreenTimeAvailable { appLockSection }
                 competitionSection
                 if !isNew {
                     Section {

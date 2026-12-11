@@ -11,6 +11,17 @@ Chaque joueur a un personnage 3D low-poly dans sa chambre. Il dort, se lève, fa
 | [`SECURITY.md`](SECURITY.md) | Audit de sécurité et de confidentialité |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Architecture, règles de compétition, limites d'iOS |
 
+## Récupérer le projet
+
+Dépôt : https://github.com/liambonnet2006-debug/debout-
+
+```bash
+git clone https://github.com/liambonnet2006-debug/debout-.git Debout
+cd Debout
+```
+
+Chaque push lance le workflow **CI** sur un Mac GitHub (Xcode 26) : tests du cœur, de la base et du site, compilation de l'app et archive Release pour iPhone. Les erreurs éventuelles sont aussi publiées dans les branches `ci-logs-build` et `ci-logs-archive`.
+
 ## Démarrage rapide (développement sur ton iPhone)
 
 Prérequis :
@@ -42,7 +53,7 @@ Dans `Config/Secrets.xcconfig` :
 | `DEBOUT_INVITE_DOMAIN` | `debout.app` | Domaine des liens d'invitation |
 | `DEBOUT_APP_STORE_ID` | `6740000000` | Une fois l'app créée dans App Store Connect |
 
-> **Compte Apple gratuit** : l'app expire au bout de 7 jours, et ni Screen Time ni les Universal Links ne sont disponibles. Décommente les deux lignes `DEBOUT_ENTITLEMENTS_*` de `Secrets.example.xcconfig`. Pour une installation **définitive**, suis `docs/DISTRIBUTION.md` (Apple Developer Program + App Store).
+> **Compte Apple gratuit** : l'app expire au bout de 7 jours, et ni Screen Time ni les Universal Links ne sont disponibles. Mets `DEBOUT_SIGNING_VARIANT = Free` dans `Config/Secrets.xcconfig`. Pour une installation **définitive**, suis `docs/DISTRIBUTION.md` (Apple Developer Program + App Store).
 
 ## Site des invitations
 

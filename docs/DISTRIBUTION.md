@@ -55,10 +55,11 @@ Le verrouillage d'Instagram, TikTok ou YouTube utilise Family Controls. Le droit
 1. Connecte-toi en tant que titulaire du compte, puis remplis le formulaire *Family Controls (Distribution) entitlement request* : developer.apple.com/contact/request/family-controls-distribution.
 2. Fais **une demande pour chaque identifiant** : `fr.tonnom.debout` **et** `fr.tonnom.debout.monitor`.
 3. Usage à décrire : « Autorisation individuelle (`.individual`) : l'utilisateur bloque lui-même certaines apps jusqu'à avoir accompli sa mission de réveil. Aucune donnée d'usage n'est collectée. »
-4. Le délai est variable : de quelques jours à plusieurs semaines. **En attendant, publie sans Screen Time**. Dans `Config/Secrets.xcconfig`, décommente les deux lignes `DEBOUT_ENTITLEMENTS_APP` / `DEBOUT_ENTITLEMENTS_MONITOR` (fichiers `*-Free.entitlements`) :
-   - le bouton « Verrouiller des apps » affichera alors que la fonction est indisponible ;
-   - tout le reste fonctionne normalement ;
-   - ⚠️ ces fichiers retirent **aussi** les Universal Links. Pour les garder tout en attendant Family Controls, supprime uniquement la clé `com.apple.developer.family-controls` de `Debout/Debout.entitlements` et de `DeboutMonitor/DeboutMonitor.entitlements`.
+4. Le délai est variable : de quelques jours à plusieurs semaines. **En attendant, publie sans Screen Time** avec la variante de signature `NoScreenTime` :
+   - en local : `DEBOUT_SIGNING_VARIANT = NoScreenTime` dans `Config/Secrets.xcconfig` ;
+   - sur GitHub (workflow `Release`) : c'est la valeur **par défaut**. Une fois l'accord reçu, crée la variable de dépôt `DEBOUT_SIGNING_VARIANT` = `Full` (*Settings → Secrets and variables → Actions → Variables*).
+   - Dans cette variante, les Universal Links restent actifs ; seul le verrouillage d'apps est **masqué** dans l'app (réglages, éditeur de réveil, accueil).
+   - Sur **ton** iPhone en développement (Xcode → Run), la variante `Full` fonctionne déjà : le droit de développement est automatique.
 
 ### Étape D : domaine des invitations (≈ 30 min)
 Les liens `https://<domaine>/invite/CODE` nécessitent un site web qui sert le fichier Apple `apple-app-site-association`. Deux options :
@@ -113,7 +114,7 @@ Les liens `https://<domaine>/invite/CODE` nécessitent un site web qui sert le f
 ### Étape G : premier envoi
 Depuis Xcode : *Product → Archive → Distribute App → App Store Connect → Upload*.
 
-En automatique, crée une **clé API App Store Connect** (*Users and Access → Integrations → App Store Connect API*, rôle *App Manager*), puis :
+En automatique, crée une **clé API App Store Connect** (*Users and Access → Integrations → App Store Connect API → Team Keys*). Choisis le rôle **Admin** : c'est nécessaire pour que Xcode crée lui-même le certificat Apple Distribution et les profils sur un Mac sans compte connecté (signature « gérée dans le cloud »). Ensuite :
 
 ```bash
 bundle install
@@ -122,6 +123,19 @@ export DEBOUT_TEAM_ID=… DEBOUT_BUNDLE_ID=…
 bundle exec fastlane beta      # → TestFlight
 bundle exec fastlane release   # → soumission App Store
 ```
+
+**Avec GitHub (sans Mac allumé)** : dans le dépôt, *Settings → Secrets and variables → Actions → New repository secret*, crée :
+
+| Secret | Valeur |
+|---|---|
+| `ASC_KEY_ID` | Identifiant de la clé API (10 caractères) |
+| `ASC_ISSUER_ID` | *Issuer ID* affiché au-dessus de la liste des clés |
+| `ASC_KEY_P8_BASE64` | Contenu de `base64 -i AuthKey_XXXX.p8` |
+| `DEBOUT_TEAM_ID`, `DEBOUT_BUNDLE_ID` | Comme dans `Secrets.xcconfig` |
+| `SUPABASE_HOST`, `SUPABASE_ANON_KEY` | Clé **anon** uniquement |
+| `DEBOUT_INVITE_DOMAIN`, `DEBOUT_APP_STORE_ID` | Comme dans `Secrets.xcconfig` |
+
+Crée aussi l'environnement `production` (*Settings → Environments*) ; tu peux y exiger ta validation manuelle avant chaque envoi. Puis *Actions → Release → Run workflow* (lane `beta`), ou pousse un tag `v1.0.0`. L'.ipa signée est jointe au run (artefact `Debout-ipa`).
 
 Ensuite :
 1. **TestFlight** : groupe de testeurs externes → *Enable Public Link*. Ce lien va dans `DEBOUT_TESTFLIGHT_URL` (Netlify) en attendant l'App Store. Le premier build externe passe une courte « Beta App Review ».

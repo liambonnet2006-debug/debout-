@@ -11,11 +11,29 @@ DEBOUT_INVITE_DOMAIN =
 // Identifiant numérique App Store (App Store Connect > Informations sur l'app > Apple ID).
 DEBOUT_APP_STORE_ID =
 
-// Entitlements :
-//  - « full » (compte Apple Developer payant) : Screen Time + Universal Links ;
-//  - « free » (compte gratuit) : sans Screen Time ni Universal Links.
-DEBOUT_ENTITLEMENTS_APP = Debout/Debout.entitlements
-DEBOUT_ENTITLEMENTS_MONITOR = DeboutMonitor/DeboutMonitor.entitlements
+// Variante de signature (DEBOUT_SIGNING_VARIANT) :
+//  - Full         : compte payant, Screen Time + Universal Links. Fonctionne sur TON iPhone
+//                   (développement) ; pour TestFlight/App Store il faut l'accord Apple
+//                   « Family Controls (Distribution) ».
+//  - NoScreenTime : compte payant, Universal Links SANS Screen Time. À utiliser pour publier
+//                   tant qu'Apple n'a pas accordé Family Controls (Distribution).
+//  - Free         : compte gratuit, sans Screen Time ni Universal Links.
+// Le verrouillage d'apps est masqué dans l'app quand la variante ne l'inclut pas.
+DEBOUT_SIGNING_VARIANT = Full
+
+DEBOUT_ENTITLEMENTS_APP_Full = Debout/Debout.entitlements
+DEBOUT_ENTITLEMENTS_APP_NoScreenTime = Debout/Debout-NoScreenTime.entitlements
+DEBOUT_ENTITLEMENTS_APP_Free = Debout/Debout-Free.entitlements
+DEBOUT_ENTITLEMENTS_MONITOR_Full = DeboutMonitor/DeboutMonitor.entitlements
+DEBOUT_ENTITLEMENTS_MONITOR_NoScreenTime = DeboutMonitor/DeboutMonitor-NoScreenTime.entitlements
+DEBOUT_ENTITLEMENTS_MONITOR_Free = DeboutMonitor/DeboutMonitor-Free.entitlements
+DEBOUT_SCREEN_TIME_Full = YES
+DEBOUT_SCREEN_TIME_NoScreenTime = NO
+DEBOUT_SCREEN_TIME_Free = NO
+
+DEBOUT_ENTITLEMENTS_APP = $(DEBOUT_ENTITLEMENTS_APP_$(DEBOUT_SIGNING_VARIANT))
+DEBOUT_ENTITLEMENTS_MONITOR = $(DEBOUT_ENTITLEMENTS_MONITOR_$(DEBOUT_SIGNING_VARIANT))
+DEBOUT_SCREEN_TIME = $(DEBOUT_SCREEN_TIME_$(DEBOUT_SIGNING_VARIANT))
 
 #include "Version.xcconfig"
 #include? "Secrets.xcconfig"
